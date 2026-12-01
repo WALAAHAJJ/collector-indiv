@@ -33,7 +33,7 @@ const TEXTS = {
     register: "Créer un compte",
     language: "Langue",
     trustPayment: "Paiement sécurisé",
-    trustModeration: "Annonces relues par un administrateur",
+    trustModeration: "Annonces vérifiées automatiquement",
     trustReviews: "Vendeurs notés par les acheteurs",
     // Accueil et catalogue
     heroEyebrow: "LA COLLECTION A UNE HISTOIRE",
@@ -335,7 +335,7 @@ const TEXTS = {
     register: "Create an account",
     language: "Language",
     trustPayment: "Secure payment",
-    trustModeration: "Every listing reviewed by an admin",
+    trustModeration: "Every listing checked automatically",
     trustReviews: "Sellers rated by buyers",
     // Accueil et catalogue
     heroEyebrow: "EVERY COLLECTION HAS A STORY",
