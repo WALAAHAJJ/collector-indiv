@@ -37,6 +37,7 @@ Chaque nouveau composant (broker de messages, orchestrateur, base de supervision
 | Paiement | Numéro de carte jamais enregistré ni journalisé (seuls les 4 derniers chiffres sont gardés, `toString` masque le reste) ; acheteur pris dans le jeton et non dans la requête ; achat de sa propre annonce refusé ; annonce verrouillée pendant l'achat contre le double achat ; montants en `BigDecimal` | collection-service |
 | Photos | Format reconnu par le contenu du fichier (JPEG, PNG, WebP) et non par son nom ; 1 Mo au maximum (413 sinon) ; photo d'une annonce non approuvée visible seulement de son propriétaire et des administrateurs ; photo supprimée avec l'annonce | collection-service |
 | Interface | Identifiants validés (UUID) avant de construire une adresse d'API (y compris celle des notifications) ; la cloche n'affiche que les notifications du propriétaire du jeton, filtrées par le service ; aucun `innerHTML` ; fenêtres natives `<dialog>` ; coordonnées de carte gardées seulement dans le formulaire (jamais dans le stockage du navigateur), numéro et code effacés dès la réponse du serveur, champs déclarés `cc-number` / `cc-csc` pour le remplissage automatique du navigateur | frontend |
+| Limitation de débit | 600 requêtes par minute et par client (adresse transmise par le proxy, sinon adresse de connexion) ; au-delà, réponse 429 avec `Retry-After` ; contrôles de santé exclus ; réglable par `RATE_LIMIT_PER_MINUTE` | collection-service |
 | Secrets | `.env` hors du dépôt, `.env.example` sans valeur réelle, `SONAR_TOKEN` en secret GitHub | dépôt |
 | Conteneurs | Les trois images s'exécutent avec un utilisateur sans privilèges | Dockerfiles |
 
@@ -112,6 +113,6 @@ Cas particulier : **fuite d'un secret**. Changer immédiatement la valeur (`SONA
 
 1. Supervision : métriques et tableau de bord.
 2. Analyse des images Docker construites, en plus du dépôt.
-3. Limitation de débit sur la connexion et sur l'API.
+3. Limitation de débit sur les deux autres services et sur la page de connexion (Keycloak).
 4. Journal des actions d'administration.
 5. HTTPS et en-têtes de sécurité dès qu'un déploiement existe.
