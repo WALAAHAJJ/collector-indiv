@@ -69,7 +69,7 @@ flowchart LR
 | Moment | Tests exécutés | Effet d'un échec |
 |---|---|---|
 | Sur le poste, avant de pousser | `./mvnw -B verify`, `npm run test:coverage`, `npm run lint` | corriger avant le push |
-| À chaque push | les quatre jobs ci-dessus | la CI devient rouge, le commit est signalé |
+| À chaque push | tous les jobs ci-dessus | la CI devient rouge, le commit est signalé |
 | Analyse SonarCloud sur `main` | conditions du Quality Gate sur le code nouveau (couverture, doublons, fiabilité, sécurité, maintenabilité) | le Quality Gate échoue |
 | Pull request de Dependabot | mêmes jobs, sauf l'analyse Sonar (pas d'accès au secret) | la mise à jour n'est pas fusionnée |
 
