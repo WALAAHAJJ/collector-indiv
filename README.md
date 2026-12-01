@@ -75,6 +75,7 @@ cd frontend && npm run test:coverage && npm run lint && npm run build
 - API sans état : seuls le catalogue et les fiches d'annonces approuvées ou vendues sont publics.
 - Propriétaire contrôlé côté serveur sur toute écriture ; identifiants validés avant de construire une adresse d'API.
 - Déconnexion automatique après 15 minutes d'inactivité ; jetons gardés seulement cinq minutes si la page est rechargée.
+- Limitation de débit : 600 requêtes par minute et par client sur l'API des annonces (réponse 429), réglable avec `RATE_LIMIT_PER_MINUTE`.
 - Secrets hors du dépôt (`.env` non versionné), conteneurs sans privilèges.
 
 Démarche complète (risques, détection, incidents) : [docs/securite.md](docs/securite.md).
