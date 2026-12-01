@@ -8,6 +8,7 @@ Ce document décrit les types de tests de Collector, leur rôle, leur place dans
 |---|---|---|---|---|
 | Unitaires | Vérifier une règle isolée : modération, validation d'identifiants, catégories, session | JUnit 5, Vitest | `ModerationRulesTests`, `ModerationServiceTests`, `api.test.ts`, `auth.test.ts`, `categories.test.ts`, `useCategories.test.tsx`, `PhotoFormatTests`, `RabbitListingEventPublisherTests`, `ListingEventsTests`, `photoFile.test.ts` | inclus ci-dessous |
 | Composants (frontend) | Vérifier chaque écran comme le ferait un utilisateur : saisie, clics, messages d'erreur | Vitest, Testing Library, jsdom | `frontend/tests` (dont `PurchaseDialog.test.tsx`, `MyOrders.test.tsx`, `ordersApi.test.ts`, `catalogue.test.ts`, `CatalogueControls.test.tsx`, `Pagination.test.tsx`, `favorites.test.tsx`, `reviewsApi.test.ts`, `ReviewForm.test.tsx`, `InfoPage.test.tsx`) | 413 au total côté frontend |
+| Bout en bout (E2E) | Vérifier le site réel dans un navigateur : 12 annonces par page puis page suivante, recherche envoyée à l'API, aucun débordement horizontal sur téléphone ; l'API et Keycloak sont simulés | Playwright (Chromium) | `frontend/e2e/catalogue.e2e.mjs` | à chaque push (job Frontend) |
 | Intégration de l'API | Faire traverser à une vraie requête toute la pile : contrôleur, validation, sécurité, base | Spring Boot Test, MockMvc, base H2 en mémoire | `src/test/java` des deux services | 175 au total côté Java (140 pour collection-service, 35 pour notification-service) |
 | Sécurité applicative | Vérifier les accès : 401 sans jeton, 403 pour un utilisateur ordinaire sur les routes d'administration, propriétaire d'une annonce, compte administrateur | MockMvc avec de vrais jetons signés (RS256, de la forme de ceux de Keycloak) | `AdminAccessTests`, `OwnershipSecurityTests`, `AdminBootstrapTests`, `PhotoTests`, `OrderApiTests`, `SoldListingGuardTests`, `SaleEventTests`, `RabbitSaleEventPublisherTests`, `OrderTrackingTests` | inclus ci-dessus |
 | Analyse statique | Repérer les erreurs et mauvaises pratiques sans exécuter le code | ESLint, SonarCloud | CI | à chaque push |
@@ -23,7 +24,7 @@ Les tests d'intégration utilisent une base H2 en mémoire, jamais les bases Pos
 
 ## 2. Place des tests dans la CI/CD
 
-Le workflow GitHub Actions se déclenche à chaque push, à chaque pull request (dont celles de Dependabot) et à la demande. Les jobs s'enchaînent : frontend, tests et SonarCloud du service des annonces, tests du service de notifications, scan Trivy, puis construction des trois images Docker. Chaque job ne démarre que si le précédent est vert, et le CD ne publie les images qu'ensuite, sur `main`.
+Le workflow GitHub Actions se déclenche à chaque push, à chaque pull request (dont celles de Dependabot) et à la demande. Les jobs s'enchaînent : frontend (avec le test de bout en bout), tests et SonarCloud du service des annonces, tests du service de notifications, tests du service de paiement, scan Trivy, puis construction des quatre images Docker. Chaque job ne démarre que si le précédent est vert, et le CD ne publie les images qu'ensuite, sur `main`.
 
 ```mermaid
 flowchart LR
@@ -69,7 +70,7 @@ flowchart LR
 |---|---|---|
 | Sur le poste, avant de pousser | `./mvnw -B verify`, `npm run test:coverage`, `npm run lint` | corriger avant le push |
 | À chaque push | les quatre jobs ci-dessus | la CI devient rouge, le commit est signalé |
-| Analyse SonarCloud sur `main` | couverture du code nouveau ≥ 80 %, notes A en fiabilité, sécurité et maintenabilité | le Quality Gate échoue |
+| Analyse SonarCloud sur `main` | conditions du Quality Gate sur le code nouveau (couverture, doublons, fiabilité, sécurité, maintenabilité) | le Quality Gate échoue |
 | Pull request de Dependabot | mêmes jobs, sauf l'analyse Sonar (pas d'accès au secret) | la mise à jour n'est pas fusionnée |
 
 ## 3. Ce qui n'est pas encore testé

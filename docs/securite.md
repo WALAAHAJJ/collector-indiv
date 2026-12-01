@@ -46,7 +46,7 @@ Chaque nouveau composant (broker de messages, orchestrateur, base de supervision
 | Outil | Ce qu'il cherche | Quand | Effet |
 |---|---|---|---|
 | Trivy | Failles des dépendances (avec correctif disponible), secrets oubliés, erreurs de configuration (Docker), de gravité haute ou critique | à chaque push | **fait échouer la CI** |
-| SonarCloud | Bugs, vulnérabilités, doublons, couverture | à chaque push sur `main` | Quality Gate : couverture ≥ 80 % du code nouveau, notes A |
+| SonarCloud | Bugs, vulnérabilités, doublons, couverture | à chaque push sur `main` | Quality Gate : conditions sur le code nouveau (couverture, doublons, notes) |
 | Dependabot | Dépendances obsolètes ou vulnérables | chaque semaine | pull requests triées à la main |
 | Tests automatiques | Régressions, contrôle d'accès (401, 403) | à chaque push | font échouer la CI |
 
