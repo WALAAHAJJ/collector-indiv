@@ -29,6 +29,10 @@ jobs:
       - run: npm run lint
       - run: npm run test:coverage
       - run: npm run build
+      - name: Installer le navigateur du test de bout en bout
+        run: npx playwright install --with-deps chromium
+      - name: Test de bout en bout
+        run: npm run e2e
 
       - name: Publier le rapport de couverture
         if: always()
