@@ -74,6 +74,7 @@ La CI compte sept jobs : frontend, collection-service avec Sonar, notification-s
 |---|---|---|---|
 | Docker | — | Empaquette chaque service avec tout ce qu'il faut pour tourner. | `Dockerfile` de chaque service |
 | Docker Compose | — | Lance d'un coup les deux bases PostgreSQL, RabbitMQ et les deux services. | `compose.yaml` |
+| Caddy | 2 | Sert de gateway : reçoit les requêtes de l'API et les envoie au bon service (en ligne, il ajoute le HTTPS automatique). | `gateway/Caddyfile`, `deploy/Caddyfile` |
 | Keycloak | image `quay.io/keycloak/keycloak:26.8.1` | Serveur d'identité (SSO) : comptes, connexion, inscription, rôles, jetons. Mode développement (HTTP), console sur le port 8180. La configuration du « realm » `collector` (client du site, rôle `ADMIN`, protection contre les essais répétés, interface en français) est dans `keycloak/realm-collector.json`, importée au premier démarrage. | `compose.yaml`, `keycloak/` |
 | RabbitMQ | image `rabbitmq:4-management` | Messagerie entre services : le service des annonces y publie les changements de statut. Interface web sur le port 15672. | `compose.yaml` |
 | Spring AMQP | fourni par Spring Boot 4.1.2 | Envoi des messages RabbitMQ depuis le service des annonces. | `collection-service/pom.xml` |

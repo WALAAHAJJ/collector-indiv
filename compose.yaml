@@ -97,6 +97,17 @@ services:
     ports:
       - "8081:8080"
 
+  # API gateway : point d'entrée unique de l'API (http://localhost:8090), routes dans gateway/Caddyfile.
+  gateway:
+    image: caddy:2-alpine
+    depends_on:
+      - collection-service
+      - notification-service
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "8090:8080"
+
   notification-db:
     image: postgres:17-alpine
     environment:

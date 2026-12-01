@@ -1,0 +1,35 @@
+# API gateway (développement et démonstration) : point d'entrée unique de l'API sur le port 8090.
+# Le site n'appelle que cette adresse ; elle envoie chaque requête au bon service.
+# Les services vérifient eux-mêmes le jeton : la gateway ne remplace pas leur contrôle d'accès.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	log
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	handle /api/notifications* {
+		reverse_proxy notification-service:8080
+	}
+
+	@collection path /api/collectibles* /api/categories* /api/orders* /api/reviews* /api/sellers* /api/admin*
+	handle @collection {
+		reverse_proxy collection-service:8080
+	}
+
+	handle {
+		respond "Route inconnue" 404
+	}
+}

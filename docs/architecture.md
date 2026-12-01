@@ -42,6 +42,7 @@ flowchart LR
     nav(["Navigateur"])
     subgraph dev["Poste de développement : docker compose"]
         vite["Frontend React et Vite<br/>port 5173"]
+        gw["Gateway Caddy<br/>port 8090"]
         kc["Keycloak 26<br/>port 8180"]
         cs["collection-service<br/>Spring Boot, Java 21<br/>port 8081"]
         kdb[("PostgreSQL 17<br/>port 5434")]
@@ -53,8 +54,9 @@ flowchart LR
 
     nav --> vite
     nav -->|"connexion (PKCE)"| kc
-    vite -->|"/api/collectibles<br/>/api/categories<br/>/api/orders<br/>/api/admin"| cs
-    vite -->|"/api/notifications"| ns
+    vite -->|"/api"| gw
+    gw -->|"/api/collectibles<br/>/api/categories<br/>/api/orders<br/>/api/admin"| cs
+    gw -->|"/api/notifications"| ns
     kc --- kdb
     cs --- cdb
     cs -->|"événements"| mq
