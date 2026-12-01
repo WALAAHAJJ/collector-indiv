@@ -66,7 +66,7 @@ Ce document liste tous les outils, langages et services utilisés dans Collector
 
 L'étape Sonar est sautée pour les PR de Dependabot, qui n'ont pas accès aux secrets du dépôt (`if: github.actor != 'dependabot[bot]'`).
 
-La CI compte quatre jobs : frontend, collection-service avec Sonar, notification-service (tests et image Docker), et scan de sécurité.
+La CI compte sept jobs : frontend, collection-service avec Sonar, notification-service, payment-service, scan de sécurité, validation Kubernetes et construction des quatre images Docker.
 
 ## 5. Conteneurs
 

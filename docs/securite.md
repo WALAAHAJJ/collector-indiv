@@ -39,7 +39,7 @@ Chaque nouveau composant (broker de messages, orchestrateur, base de supervision
 | Interface | Identifiants validés (UUID) avant de construire une adresse d'API (y compris celle des notifications) ; la cloche n'affiche que les notifications du propriétaire du jeton, filtrées par le service ; aucun `innerHTML` ; fenêtres natives `<dialog>` ; coordonnées de carte gardées seulement dans le formulaire (jamais dans le stockage du navigateur), numéro et code effacés dès la réponse du serveur, champs déclarés `cc-number` / `cc-csc` pour le remplissage automatique du navigateur | frontend |
 | Limitation de débit | 600 requêtes par minute et par client (adresse transmise par le proxy, sinon adresse de connexion) ; au-delà, réponse 429 avec `Retry-After` ; contrôles de santé exclus ; réglable par `RATE_LIMIT_PER_MINUTE` | collection-service |
 | Secrets | `.env` hors du dépôt, `.env.example` sans valeur réelle, `SONAR_TOKEN` en secret GitHub | dépôt |
-| Conteneurs | Les trois images s'exécutent avec un utilisateur sans privilèges | Dockerfiles |
+| Conteneurs | Les quatre images s’exécutent avec un utilisateur sans privilèges | Dockerfiles |
 
 ## 3. Détection automatique
 
