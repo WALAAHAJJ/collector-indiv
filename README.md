@@ -18,8 +18,11 @@ Le détail de chaque fonctionnalité est dans [docs/fonctionnalites.md](docs/fon
 
 ```
  Navigateur ──▶ Frontend React (5173) ── connexion ──▶ Keycloak (8180)
-                     │                                      │ jeton signé
+                     │ /api                                 │ jeton signé
                      ▼                                      ▼
+                Gateway (8090)
+                     │
+                     ▼
               collection-service (8081) ──▶ RabbitMQ ──▶ notification-service (8083)
                 │         │                                 │
                 │         └── HTTP ──▶ payment-service (8084)
@@ -28,6 +31,7 @@ Le détail de chaque fonctionnalité est dans [docs/fonctionnalites.md](docs/fon
 ```
 
 - **frontend** : React, TypeScript, Vite.
+- **gateway** : point d'entrée unique de l'API (Caddy, `gateway/Caddyfile`) : le site n'appelle que `http://localhost:8090`, qui envoie chaque requête au bon service. Chaque service vérifie lui-même le jeton.
 - **collection-service** : annonces, modération, commandes. Spring Boot 4.1, Java 21.
 - **notification-service** : notifications de chaque utilisateur, alimentées par les événements RabbitMQ.
 - **payment-service** : paiement par carte (contrôles, trace de chaque tentative, remboursement), appelé par les commandes avec le jeton de l'acheteur.
