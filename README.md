@@ -61,7 +61,7 @@ Le serveur Vite (`npm run dev`) est réservé au développement : il sert le cod
 
 ### Sur Kubernetes
 
-Les mêmes services sont décrits pour Kubernetes dans [`k8s/`](k8s/README.md) (déploiements, bases avec volumes,
+Les mêmes services sont décrits pour Kubernetes dans [`k8s/`](k8s/README.md) (déploiements, bases et RabbitMQ avec volumes,
 sondes de santé, mise à l'échelle) ; la CI valide ces fichiers à chaque push. Ne pas lancer Docker Compose et le
 cluster en même temps : ils se partagent les mêmes ports locaux.
 

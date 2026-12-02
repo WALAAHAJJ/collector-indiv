@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
         reporter: ["text", "lcov"],
         include: ["src/**/*.{ts,tsx}"],
         exclude: ["src/main.tsx"],
+        // Seuils bloquants (mesure du moment : 98 % des lignes, 90 % des branches) : la CI échoue si la couverture baisse.
+        thresholds: { lines: 95, statements: 95, functions: 95, branches: 85 },
       },
     },
   };

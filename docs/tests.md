@@ -91,7 +91,8 @@ flowchart LR
 - Les accès simultanés sont testés pour de vrai : un achat et une modification lancés ensemble dans des transactions séparées, et une modification qui doit attendre le verrou d'un achat en cours (`ListingConcurrencyTests`).
 - Les contrôles d'accès sont testés avec de vrais jetons signés, pas seulement avec des utilisateurs simulés.
 - Les tests n'ont pas besoin de RabbitMQ : l'interrupteur `app.events.enabled=false` (fixé dans le `pom.xml` des deux services) empêche d'y publier ou d'y écouter, et le service de notifications est testé en appelant son écouteur directement. Un premier essai, qui désactivait seulement le démarrage de l'écoute, échouait quand Spring relançait un contexte de test mis en cache.
-- Le Quality Gate de SonarCloud bloque l'acceptation d'un code insuffisamment testé.
+- Le Quality Gate de SonarCloud bloque l'acceptation d'un code insuffisamment testé : l'analyse porte sur les trois services et le site, et la CI attend son verdict (`sonar.qualitygate.wait`) avant de passer au vert.
+- Le site a des seuils de couverture bloquants dans `frontend/vite.config.ts` (95 % des lignes, des instructions et des fonctions, 85 % des branches ; mesure du moment : 98 % et 90 %). Côté Java, la couverture du code nouveau est contrôlée par le Quality Gate de SonarCloud.
 
 ## 4 bis. Exemple : le Quality Gate qui échoue
 

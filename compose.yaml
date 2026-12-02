@@ -15,6 +15,10 @@ services:
 
   rabbitmq:
     image: rabbitmq:4-management
+    # Nom fixe : RabbitMQ range ses données sous le nom de la machine, qui change à chaque recréation du conteneur.
+    hostname: rabbitmq
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-collector}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Définir RABBITMQ_PASSWORD dans le fichier .env}
@@ -183,6 +187,7 @@ services:
       - "8080"
 
 volumes:
+  rabbitmq-data:
   collection-db-data:
   keycloak-db-data:
   notification-db-data:
