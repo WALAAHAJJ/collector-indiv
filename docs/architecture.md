@@ -9,21 +9,34 @@ flowchart LR
     visiteur(["Visiteur, acheteur, vendeur"])
     admin(["Administrateur"])
     site["Site web"]
+    passerelle["Passerelle"]
     comptes["Service des comptes"]
     annonces["Service des annonces"]
+    paiement["Service de paiement"]
+    notif["Service de notifications"]
+    messagerie{{"Messagerie entre services"}}
     bdc[("Base des comptes")]
     bda[("Base des annonces")]
+    bdp[("Base des paiements")]
+    bdn[("Base des notifications")]
 
     visiteur --> site
     admin --> site
     site -->|"connexion, inscription (redirection)"| comptes
-    site -->|"catalogue, annonces, back-office"| annonces
+    site -->|"toute l'API"| passerelle
+    passerelle --> annonces
+    passerelle --> notif
+    annonces -->|"paiement, remboursement"| paiement
+    annonces -. "annonce décidée, commande payée, expédiée, reçue, remboursée" .-> messagerie
+    messagerie -.-> notif
     comptes --- bdc
     annonces --- bda
-    comptes -. "clés publiques : le jeton signé par Keycloak est vérifié par les annonces" .- annonces
+    paiement --- bdp
+    notif --- bdn
+    comptes -. "clés publiques : le jeton signé est vérifié par chaque service" .- annonces
 ```
 
-Le site ne contient aucune donnée : il appelle les deux services. Chaque service possède sa base, et aucun service n'accède à la base de l'autre.
+Le site ne contient aucune donnée : il appelle les services par la passerelle. Chaque service possède sa base, et aucun service n'accède à la base de l'autre.
 
 ## 2. Responsabilités
 
@@ -66,7 +79,7 @@ flowchart LR
     kc -.->|"clés publiques"| ns
 ```
 
-En développement, le serveur Vite joue le rôle de passerelle : il redirige `/api/collectibles`, `/api/categories`, `/api/orders` et `/api/admin` vers le service des annonces, et `/api/notifications` vers le service de notifications. En production, ce rôle reviendra à une passerelle ou à un contrôleur d'entrée (à venir).
+L'API passe par une passerelle Caddy (`gateway/Caddyfile`, port 8090 en local) : elle envoie `/api/notifications` au service de notifications et les autres routes (annonces, catégories, commandes, avis, vendeurs, administration) au service des annonces, ajoute des en-têtes de sécurité et journalise chaque requête. Le serveur Vite la contacte par `/api`. Sous Kubernetes, il relaie encore directement vers les services. En ligne, le Caddy du kit de déploiement (`deploy/Caddyfile`) joue ce rôle avec HTTPS. Chaque service vérifie lui-même le jeton : la passerelle ne remplace pas ce contrôle.
 
 ## 4. Flux principaux
 
@@ -175,23 +188,23 @@ Le verrou sur l'annonce fait attendre un second acheteur arrivé au même instan
 
 | Décision | Raison | Limite ou conséquence |
 |---|---|---|
-| Trois services séparés, une base chacun | Les comptes et les annonces évoluent à des rythmes différents ; une panne ou une faille de l'un n'ouvre pas la base de l'autre | Pas de jointure entre les bases : les annonces ne connaissent un vendeur que par son identifiant |
+| Trois services séparés, une base chacun | Les annonces, les paiements et les notifications évoluent à des rythmes différents ; une panne ou une faille de l'un n'ouvre pas la base de l'autre | Pas de jointure entre les bases : les annonces ne connaissent un vendeur que par son identifiant |
 | Jeton JWT signé par Keycloak avec une clé privée (RS256) ; les services ne connaissent que les clés publiques | Aucun secret à partager entre services ; un service compromis ne peut pas fabriquer de jetons | Chaque service télécharge les clés publiques de Keycloak ; si Keycloak est arrêté, personne ne peut se connecter (les jetons déjà émis restent valables 5 minutes) |
 | Le propriétaire d'une annonce vient du jeton | Impossible d'écrire au nom d'un autre en modifiant le formulaire | — |
-| Modération exécutée dans le service des annonces, au moment du dépôt | Simple et immédiate, sans composant supplémentaire | Ajouter la détection de fraude ou les notifications obligerait à modifier ce service ; la messagerie entre services (à venir) lèvera cette limite |
+| Modération exécutée dans le service des annonces, au moment du dépôt | Simple et immédiate, sans composant supplémentaire | Ajouter la détection de fraude obligerait à modifier ce service ; la messagerie RabbitMQ permet de s'abonner sans le modifier (déjà fait pour les notifications) |
 | Rôle `ADMIN` porté par le jeton (`realm_access.roles`) | Le service des annonces décide des droits sans rappeler Keycloak | Un changement de rôle ne prend effet qu'à l'expiration du jeton, soit 5 minutes au plus |
 | Les changements de statut sont publiés sur RabbitMQ, « au mieux » | Les notifications et la détection de fraude s'ajoutent sans modifier la modération ; une panne de RabbitMQ ne bloque jamais un dépôt d'annonce | Un événement peut être perdu si RabbitMQ est arrêté au mauvais moment ; en production, on utiliserait un journal d'envoi en base (patron « outbox ») |
 | Paiement dans un service à part (`payment-service`), derrière l'interface `PaymentGateway` | Le paiement a sa propre base et ses propres règles ; un vrai prestataire (Stripe, par exemple) remplacerait l'intérieur du service sans toucher au reste | Cartes de test seulement ; pas de contestation ni de versement au vendeur ; le numéro de carte traverse le réseau interne sans TLS |
 | Remboursement automatique plutôt que transaction répartie | Le débit se passe dans un autre service : la base ne peut pas l'annuler ; on rembourse si la transaction des commandes échoue | Si le remboursement échoue aussi, le paiement reste débité sans commande : une erreur est journalisée pour rapprochement manuel (en production : file de reprises) |
 | Achat dans le service des annonces, avec un verrou sur l'annonce | Marquer vendue et enregistrer la commande doivent réussir ou échouer ensemble ; une seule base, donc une seule transaction | Si les commandes devenaient un service séparé, il faudrait une transaction répartie (patron « saga ») |
-| Passerelle assurée par Vite en développement | Une seule adresse pour le navigateur, pas de réglage de partage entre origines | À remplacer par une vraie passerelle en production |
+| Passerelle Caddy devant les services | Une seule adresse pour le navigateur, des en-têtes de sécurité et des journaux au même endroit, pas de réglage de partage entre origines | Chaque service vérifie quand même le jeton ; Kubernetes appelle encore les services directement |
 
 ## 6. Évolutivité
 
 Le sujet demande de pouvoir ajouter vite de nouvelles fonctionnalités (enchères, événements, bot d'avant-vente, analyse des ventes). L'architecture le permet ainsi :
 
 - **Un nouveau besoin devient un nouveau service** : il a sa base, vérifie le même jeton et reçoit sa route dans la passerelle. Les services existants ne changent pas.
-- **Les échanges entre services passeront par une messagerie** (à venir). Quand une annonce est publiée ou qu'un prix change, le service des annonces publiera un événement ; les notifications, la détection de fraude et l'analyse des ventes s'abonneront sans que le service des annonces les connaisse.
+- **Les échanges entre services passent par une messagerie (RabbitMQ)**, déjà utilisée pour les notifications. Quand une annonce est décidée ou qu'une commande change d'état, le service des annonces publie un événement ; les notifications s'y abonnent sans que ce service les connaisse. La détection de fraude ou l'analyse des ventes s'abonneraient de la même façon.
 - **Chaque service se déploie séparément** : une image Docker par service, construite par la CI.
 
 Cible, avec les composants à venir en pointillés :
@@ -199,22 +212,25 @@ Cible, avec les composants à venir en pointillés :
 ```mermaid
 flowchart LR
     site["Site web"]
-    comptes["Service des comptes"]
+    comptes["Keycloak : comptes et connexion"]
+    passerelle["Passerelle"]
     annonces["Service des annonces"]
-    bus{{"Messagerie entre services (à venir)"}}
-    notif["Notifications (à venir)"]
+    paiement["Service de paiement"]
+    bus{{"Messagerie RabbitMQ"}}
+    notif["Notifications"]
     fraude["Détection de fraude (à venir)"]
-    paiement["Paiement et commission (fait, notification de vente à venir)"]
     chat["Chat (à venir)"]
 
     site --> comptes
-    site --> annonces
-    site -.-> paiement
-    site -.-> chat
-    annonces -. "annonce publiée, prix modifié" .-> bus
-    bus -.-> notif
+    site --> passerelle
+    passerelle --> annonces
+    passerelle --> notif
+    passerelle -.-> chat
+    annonces --> paiement
+    annonces -. "annonce décidée, commande payée, expédiée, reçue, remboursée" .-> bus
+    bus --> notif
     bus -.-> fraude
 
     classDef planned stroke-dasharray: 5 5
-    class bus,notif,fraude,paiement,chat planned
+    class fraude,chat planned
 ```
