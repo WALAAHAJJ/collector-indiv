@@ -8,3 +8,6 @@ target/
 .env.*
 !.env.example
 *.log
+
+# Supervision Coroot (fichier téléchargé, voir docs/supervision.md)
+supervision/
