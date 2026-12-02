@@ -29,3 +29,13 @@ L'interface est ensuite sur `http://localhost:8080`. Pour tout arrêter : `docke
 - Coroot a besoin d'un noyau Linux récent avec eBPF. Sous Docker Desktop (Mac ou Windows), les conteneurs tournent dans une machine virtuelle Linux : le fonctionnement complet n'est pas garanti et n'a pas été vérifié ici. Sur un serveur Linux, c'est le cas d'usage prévu.
 - Il ajoute plusieurs conteneurs (ClickHouse, Prometheus, agents) : prévoir de la mémoire en plus, surtout sur un petit serveur.
 - Pour une supervision plus légère, les services exposent déjà `/actuator/health`. Prometheus et Grafana sont l'alternative classique.
+
+## Constats en local
+
+Test réalisé avec la pile Collector et Coroot lancées côte à côte sur Docker Desktop (macOS) :
+
+- **Détectés automatiquement** : la passerelle, les trois services Java, Keycloak, RabbitMQ et les quatre bases PostgreSQL, sans modification du code ni instrumentation.
+- **Carte des services** : les flux réels sont reconstitués (passerelle vers collection et notifications, services vers leurs bases, publication et consommation des événements RabbitMQ, appels vers Keycloak).
+- **Mesures disponibles** : latence et nombre de connexions par service.
+- **Mesures non remontées** : CPU, mémoire, disque et I/O restent vides. Docker Desktop n’expose pas les cgroups des conteneurs à l’agent. Sur un serveur Linux, ces mesures seraient disponibles.
+- **Bruit** : les autres conteneurs de la machine apparaissent aussi ; filtrer sur « collector » dans la recherche.
