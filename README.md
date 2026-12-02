@@ -105,5 +105,6 @@ compose.yaml                               bases de données et services
 - [Architecture](docs/architecture.md) : composants, flux, décisions et évolutions prévues.
 - [Référentiel des outils](docs/outils.md) : outils utilisés, rôle et emplacement.
 - [Stratégie de tests](docs/tests.md) : types de tests, place dans la CI/CD.
+- [Supervision](docs/supervision.md) : observation optionnelle des services avec Coroot.
 - [Comparaison des technologies](docs/comparaisons.md) : RabbitMQ contre Kafka.
 - [Politique de sécurité](docs/securite.md) et [signalement d'une vulnérabilité](SECURITY.md).
