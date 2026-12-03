@@ -64,6 +64,8 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:?Définir ADMIN_USERNAME dans le fichier .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Définir ADMIN_EMAIL dans le fichier .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Définir ADMIN_PASSWORD dans le fichier .env}
+      # Secret du compte de service de collection-service (lu par le realm) : il lui permet d'appeler payment-service.
+      PAYMENT_CLIENT_SECRET: ${PAYMENT_CLIENT_SECRET:?Définir PAYMENT_CLIENT_SECRET dans le fichier .env}
     volumes:
       - ./keycloak/realm-collector.json:/opt/keycloak/data/import/realm-collector.json:ro
     ports:
@@ -94,6 +96,8 @@ services:
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       # Le paiement est fait par payment-service, joint par le réseau Docker.
       PAYMENT_SERVICE_URL: http://payment-service:8080
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/collector/protocol/openid-connect/token
+      PAYMENT_CLIENT_SECRET: ${PAYMENT_CLIENT_SECRET:?Définir PAYMENT_CLIENT_SECRET dans le fichier .env}
     ports:
       - "8081:8080"
 
@@ -174,8 +178,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_JPA_OPEN_IN_VIEW: "false"
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/collector/protocol/openid-connect/certs
-    ports:
-      - "8084:8080"
+    # Aucun port publié : seul collection-service, sur le réseau interne de Compose, peut joindre ce service.
+    expose:
+      - "8080"
 
 volumes:
   collection-db-data:

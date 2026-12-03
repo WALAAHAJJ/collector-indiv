@@ -49,20 +49,14 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public Payment get(UUID paymentId, UUID userId) {
-        return ownedBy(paymentId, userId);
+    public Payment get(UUID paymentId) {
+        return find(paymentId);
     }
 
-    /**
-     * Rembourse un paiement accepté : 404 s'il n'est pas à l'utilisateur (sauf pour un administrateur, qui peut
-     * rembourser n'importe quel paiement), 409 s'il n'est pas remboursable.
-     */
+    /** Rembourse un paiement accepté : 404 s'il n'existe pas, 409 s'il n'est pas remboursable. */
     @Transactional
-    public Payment refund(UUID paymentId, UUID userId, boolean admin) {
-        Payment payment = admin
-                ? repository.findById(paymentId)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paiement introuvable."))
-                : ownedBy(paymentId, userId);
+    public Payment refund(UUID paymentId) {
+        Payment payment = find(paymentId);
 
         try {
             payment.refund(Instant.now(clock));
@@ -73,10 +67,8 @@ public class PaymentService {
         return repository.save(payment);
     }
 
-    /** Le paiement d'un autre utilisateur est traité comme inexistant : on ne révèle pas qu'il existe. */
-    private Payment ownedBy(UUID paymentId, UUID userId) {
+    private Payment find(UUID paymentId) {
         return repository.findById(paymentId)
-                .filter(payment -> payment.getUserId().equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paiement introuvable."));
     }
 }

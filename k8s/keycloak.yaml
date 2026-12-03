@@ -58,6 +58,9 @@ spec:
             - name: ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef: {name: collector-secrets, key: ADMIN_PASSWORD}
+            - name: PAYMENT_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: collector-secrets, key: PAYMENT_CLIENT_SECRET}
           startupProbe:
             tcpSocket:
               port: 8080

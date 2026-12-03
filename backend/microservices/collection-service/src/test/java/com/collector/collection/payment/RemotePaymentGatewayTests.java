@@ -22,8 +22,11 @@ class RemotePaymentGatewayTests {
 
     private static final CardDetails CARD = new CardDetails("4242 4242 4242 4242", "Walaa Test", "12/40", "123");
 
+    private static final UUID PAYER = UUID.randomUUID();
+
     private HttpServer server;
     private final AtomicReference<String> lastRequest = new AtomicReference<>();
+    private final AtomicReference<String> lastAuthorization = new AtomicReference<>();
     private volatile int status = 201;
     private volatile String body = "";
     private RemotePaymentGateway gateway;
@@ -33,6 +36,7 @@ class RemotePaymentGatewayTests {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             String payload = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            lastAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             lastRequest.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " " + payload);
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -43,7 +47,7 @@ class RemotePaymentGatewayTests {
             exchange.close();
         });
         server.start();
-        gateway = new RemotePaymentGateway("http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofSeconds(2));
+        gateway = new RemotePaymentGateway("http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofSeconds(2), () -> "jeton-de-service");
     }
 
     @AfterEach
@@ -56,11 +60,35 @@ class RemotePaymentGatewayTests {
         String id = UUID.randomUUID().toString();
         body = "{\"id\":\"" + id + "\",\"status\":\"SUCCEEDED\"}";
 
-        PaymentReceipt receipt = gateway.charge(CARD, new BigDecimal("23.00"));
+        PaymentReceipt receipt = gateway.charge(PAYER, CARD, new BigDecimal("23.00"));
 
         assertEquals(id, receipt.paymentId());
         assertTrue(lastRequest.get().startsWith("POST /api/payments "));
         assertTrue(lastRequest.get().contains("\"amount\":23.00"));
+        assertTrue(lastRequest.get().contains("\"payerId\":\"" + PAYER + "\""));
+        assertEquals("Bearer jeton-de-service", lastAuthorization.get());
+    }
+
+    @Test
+    void aRefundAlsoUsesTheServiceToken() {
+        status = 200;
+        body = "{\"status\":\"REFUNDED\"}";
+
+        gateway.refund(UUID.randomUUID().toString());
+
+        assertEquals("Bearer jeton-de-service", lastAuthorization.get());
+    }
+
+    @Test
+    void noTokenMeansUnavailableAndNoCallIsMade() {
+        RemotePaymentGateway withoutToken = new RemotePaymentGateway(
+                "http://127.0.0.1:" + server.getAddress().getPort(), Duration.ofSeconds(2),
+                () -> {
+                    throw new PaymentUnavailableException("pas de jeton");
+                });
+
+        assertThrows(PaymentUnavailableException.class, () -> withoutToken.charge(PAYER, CARD, BigDecimal.TEN));
+        assertEquals(null, lastRequest.get());
     }
 
     @Test
@@ -69,7 +97,7 @@ class RemotePaymentGatewayTests {
         body = "{\"detail\":\"Paiement refusé par la banque.\"}";
 
         PaymentDeclinedException exception =
-                assertThrows(PaymentDeclinedException.class, () -> gateway.charge(CARD, BigDecimal.TEN));
+                assertThrows(PaymentDeclinedException.class, () -> gateway.charge(PAYER, CARD, BigDecimal.TEN));
 
         assertEquals("Paiement refusé par la banque.", exception.getMessage());
     }
@@ -79,14 +107,14 @@ class RemotePaymentGatewayTests {
         status = 500;
         body = "<html>oups</html>";
 
-        assertThrows(PaymentUnavailableException.class, () -> gateway.charge(CARD, BigDecimal.TEN));
+        assertThrows(PaymentUnavailableException.class, () -> gateway.charge(PAYER, CARD, BigDecimal.TEN));
     }
 
     @Test
     void aStoppedServerMeansUnavailable() {
         server.stop(0);
 
-        assertThrows(PaymentUnavailableException.class, () -> gateway.charge(CARD, BigDecimal.TEN));
+        assertThrows(PaymentUnavailableException.class, () -> gateway.charge(PAYER, CARD, BigDecimal.TEN));
     }
 
     @Test

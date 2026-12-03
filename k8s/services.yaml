@@ -48,6 +48,10 @@ spec:
               valueFrom:
                 secretKeyRef: {name: collector-secrets, key: RABBITMQ_PASSWORD}
             - {name: PAYMENT_SERVICE_URL, value: "http://payment-service:8080"}
+            - {name: KEYCLOAK_TOKEN_URI, value: "http://keycloak:8080/realms/collector/protocol/openid-connect/token"}
+            - name: PAYMENT_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: collector-secrets, key: PAYMENT_CLIENT_SECRET}
             - name: APP_DEMO_DATA_ENABLED
               valueFrom:
                 configMapKeyRef: {name: collector-config, key: DEMO_DATA}
