@@ -105,6 +105,31 @@ describe("ListingForm", () => {
     );
   });
 
+  it("corrige une annonce refusée en la modifiant, sans en créer une seconde", async () => {
+    const fetchMock = mockFetch((url, init) =>
+      init?.method === "PUT"
+        ? jsonResponse(approvedListing, 200)
+        : jsonResponse(
+            { ...approvedListing, status: "REJECTED", moderationReason: "Coordonnées interdites." },
+            201,
+          ),
+    );
+    const { onSubmitted, user } = setup();
+
+    await fillAndSubmit(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Coordonnées interdites.");
+
+    await user.click(screen.getByRole("button", { name: /Publier l.annonce/ }));
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalledOnce());
+
+    expect(fetchMock.mock.calls).toHaveLength(2);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/collectibles");
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+    expect(fetchMock.mock.calls[1][0]).toBe(`/api/collectibles/${approvedListing.id}`);
+    expect(fetchMock.mock.calls[1][1]?.method).toBe("PUT");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).not.toHaveProperty("ownerId");
+  });
+
   it("signale une erreur du serveur", async () => {
     mockFetch(() => new Response(null, { status: 400 }));
     const { onSubmitted, user } = setup();

@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { collectibleUrl } from "./api";
 import { getToken } from "./auth";
 import type { Category } from "./categories";
 import { useLanguage } from "./i18n";
@@ -36,6 +37,8 @@ export default function ListingForm({
   const [loading, setLoading] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
+  // Annonce déjà enregistrée mais refusée par la modération : la correction la modifie, elle n'en crée pas une autre.
+  const [refusedId, setRefusedId] = useState<string | null>(null);
   const photoRequest = useRef(0);
 
   async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
@@ -70,14 +73,14 @@ export default function ListingForm({
     try {
       const token = getToken();
 
-      const response = await fetch("/api/collectibles", {
-        method: "POST",
+      const response = await fetch(refusedId ? collectibleUrl(refusedId) : "/api/collectibles", {
+        method: refusedId ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          ownerId,
+          ...(refusedId ? {} : { ownerId }),
           name: title,
           category,
           description,
@@ -94,6 +97,7 @@ export default function ListingForm({
       const created = (await response.json()) as CreatedListing;
 
       if (created.status === "REJECTED") {
+        setRefusedId(created.id);
         throw new Error(
           created.moderationReason ??
             t("moderationRefused"),
