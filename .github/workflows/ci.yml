@@ -219,3 +219,17 @@ jobs:
       - name: Build image Docker
         working-directory: ${{ matrix.context }}
         run: docker build -t ${{ matrix.image }}:ci .
+
+      # L'image du site doit contenir le site compilé, pas son code source, et servir les adresses du site (React Router).
+      - name: Vérifier l'image de production du site
+        if: matrix.image == 'frontend'
+        run: |
+          docker run -d --name site -p 8081:8080 \
+            -e API_COLLECTION_URL=http://127.0.0.1:9 -e API_NOTIFICATION_URL=http://127.0.0.1:9 frontend:ci
+          for i in $(seq 1 20); do curl -fs http://localhost:8081/healthz && break; sleep 1; done
+          curl -fs http://localhost:8081/ | grep -q '<div id="root">'
+          curl -fs http://localhost:8081/une-adresse-du-site | grep -q '<div id="root">'
+          if docker run --rm --entrypoint sh frontend:ci -c 'find /usr/share/nginx/html /app -name "*.map" -o -name "*.tsx" 2>/dev/null | grep .'; then
+            echo "Le code source ne doit pas être dans l'image"; exit 1
+          fi
+          docker rm -f site

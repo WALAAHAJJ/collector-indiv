@@ -51,6 +51,8 @@ npm ci
 npm run dev                     # http://localhost:5173
 ```
 
+Le serveur Vite (`npm run dev`) est réservé au développement : il sert le code source. L'image de production (`frontend/Dockerfile`) compile le site et le sert avec nginx, sans code source ; `frontend/Dockerfile.dev` est l'image de développement.
+
 - **Catalogue de démonstration** : mettre `DEMO_DATA=true` dans `.env`, puis `docker compose up -d --build collection-service`. 42 annonces sont créées une seule fois.
 - **Compte administrateur** : créé au premier démarrage à partir de `ADMIN_USERNAME`, `ADMIN_EMAIL` et `ADMIN_PASSWORD` du fichier `.env`.
 - **Carte de test** : `4242 4242 4242 4242` est acceptée, `4000 0000 0000 0002` est refusée.

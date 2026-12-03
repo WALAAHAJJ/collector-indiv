@@ -54,7 +54,7 @@ Le site ne contient aucune donnée : il appelle les services par la passerelle. 
 flowchart LR
     nav(["Navigateur"])
     subgraph dev["Poste de développement : docker compose"]
-        vite["Frontend React et Vite<br/>port 5173"]
+        vite["Frontend React, serveur Vite<br/>port 5173"]
         gw["Gateway Caddy<br/>port 8090"]
         kc["Keycloak 26<br/>port 8180"]
         cs["collection-service<br/>Spring Boot, Java 21<br/>port 8081"]

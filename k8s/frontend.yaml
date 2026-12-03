@@ -8,6 +8,7 @@ spec:
     app: frontend
   ports:
     - port: 5173
+      targetPort: 8080
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -29,15 +30,15 @@ spec:
           image: ghcr.io/walaahajj/collector-indiv/frontend:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 5173
+            - containerPort: 8080
           env:
-            # Le serveur Vite relaie /api vers les services du cluster.
-            - {name: VITE_COLLECTION_SERVICE_URL, value: "http://collection-service:8080"}
-            - {name: VITE_NOTIFICATION_SERVICE_URL, value: "http://notification-service:8080"}
+            # nginx relaie /api vers les services du cluster.
+            - {name: API_COLLECTION_URL, value: "http://collection-service:8080"}
+            - {name: API_NOTIFICATION_URL, value: "http://notification-service:8080"}
           readinessProbe:
             httpGet:
-              path: /
-              port: 5173
+              path: /healthz
+              port: 8080
             periodSeconds: 10
           resources:
             requests: {cpu: 50m, memory: 128Mi}
