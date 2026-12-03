@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +24,7 @@ public class FakePaymentGateway implements PaymentGateway {
     private final AtomicBoolean down = new AtomicBoolean(false);
 
     @Override
-    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount) {
+    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount, UUID idempotencyKey) {
         if (down.get()) {
             throw new PaymentUnavailableException("Service de paiement arrêté (test).");
         }
@@ -42,6 +43,14 @@ public class FakePaymentGateway implements PaymentGateway {
     @Override
     public void refund(String paymentId) {
         refunded.add(paymentId);
+    }
+
+    @Override
+    public List<String> succeededBefore(Instant before) {
+        if (down.get()) {
+            throw new PaymentUnavailableException("Service de paiement arrêté (test).");
+        }
+        return charged.stream().filter(id -> !refunded.contains(id)).toList();
     }
 
     public List<String> charged() {

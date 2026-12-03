@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClientException;
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -45,9 +47,10 @@ public class RemotePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount) {
+    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount, UUID idempotencyKey) {
         Map<String, Object> request = Map.of(
                 "payerId", payerId.toString(),
+                "idempotencyKey", idempotencyKey.toString(),
                 "amount", amount,
                 "cardNumber", card.number(),
                 "cardHolder", card.holder(),
@@ -55,7 +58,14 @@ public class RemotePaymentGateway implements PaymentGateway {
                 "cvc", card.cvc()
         );
 
-        Reply reply = call(HttpMethod.POST, "/api/payments", request);
+        Reply reply;
+        try {
+            reply = call(HttpMethod.POST, "/api/payments", request);
+        } catch (PaymentUnavailableException firstFailure) {
+            // La réponse a pu se perdre alors que le débit a eu lieu : on rejoue UNE fois avec la même clé,
+            // le service de paiement renvoie alors le paiement déjà fait au lieu d'en créer un second.
+            reply = call(HttpMethod.POST, "/api/payments", request);
+        }
 
         if (reply.status() == 402) {
             throw new PaymentDeclinedException(reply.message("Paiement refusé."));
@@ -82,6 +92,24 @@ public class RemotePaymentGateway implements PaymentGateway {
 
         if (reply.status() / 100 != 2) {
             throw new PaymentUnavailableException("Remboursement refusé par le service de paiement (" + reply.status() + ").");
+        }
+    }
+
+    @Override
+    public List<String> succeededBefore(Instant before) {
+        try {
+            List<Map<String, Object>> payments = client.get()
+                    .uri("/api/payments?succeededBefore={before}", before.toString())
+                    .headers(headers -> headers.setBearerAuth(tokens.token()))
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {
+                    });
+
+            return payments == null
+                    ? List.of()
+                    : payments.stream().map(payment -> payment.get("id")).filter(id -> id != null).map(Object::toString).toList();
+        } catch (RestClientException exception) {
+            throw new PaymentUnavailableException("Liste des paiements indisponible.", exception);
         }
     }
 

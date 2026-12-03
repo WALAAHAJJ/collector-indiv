@@ -86,7 +86,7 @@ public class OrderService {
 
         PaymentReceipt receipt;
         try {
-            receipt = paymentGateway.charge(buyerId, card, breakdown.buyerTotal());
+            receipt = paymentGateway.charge(buyerId, card, breakdown.buyerTotal(), UUID.randomUUID());
         } catch (PaymentDeclinedException exception) {
             // 402 Payment Required : le code HTTP prévu pour un paiement qui n'aboutit pas.
             throw new ResponseStatusException(HttpStatusCode.valueOf(402), exception.getMessage());

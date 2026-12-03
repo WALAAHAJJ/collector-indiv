@@ -48,6 +48,10 @@ public class Payment {
 
     private Instant refundedAt;
 
+    /** Identifie la demande de paiement : la rejouer renvoie ce paiement au lieu d'en créer un second. */
+    @Column(unique = true)
+    private UUID idempotencyKey;
+
     protected Payment() {
     }
 
@@ -67,6 +71,12 @@ public class Payment {
 
     public static Payment declined(UUID userId, BigDecimal amount, String last4, String reason, Instant now) {
         return new Payment(userId, amount, last4, PaymentStatus.DECLINED, reason, now);
+    }
+
+    /** Rattache le paiement à la demande qui l'a provoqué (voir {@code idempotencyKey}). */
+    public Payment withIdempotencyKey(UUID key) {
+        this.idempotencyKey = key;
+        return this;
     }
 
     /**
@@ -113,5 +123,9 @@ public class Payment {
 
     public Instant getRefundedAt() {
         return refundedAt;
+    }
+
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
     }
 }

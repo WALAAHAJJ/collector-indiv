@@ -13,4 +13,6 @@ public interface OrderRepository extends JpaRepository<PurchaseOrder, UUID> {
     List<PurchaseOrder> findBySellerIdOrderByCreatedAtDesc(UUID sellerId);
 
     List<PurchaseOrder> findAllByOrderByCreatedAtDesc();
+
+    boolean existsByPaymentId(String paymentId);
 }
