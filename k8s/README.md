@@ -27,6 +27,8 @@ kubectl apply -f k8s/namespace.yaml
 kubectl -n collector create secret generic collector-secrets --from-env-file=.env
 kubectl -n collector create configmap keycloak-realm --from-file=keycloak/realm-collector.json
 
+# Le fichier .env doit contenir PAYMENT_CLIENT_SECRET (voir .env.example), lu par Keycloak et collection-service.
+
 # 2. Tout le reste
 kubectl apply -k k8s
 
@@ -52,5 +54,6 @@ kubectl delete namespace collector                                   # tout supp
 ## Limites assumées
 
 - Keycloak tourne en mode développement (HTTP), comme dans Compose.
-- Le serveur du front est celui de Vite (développement) ; une version de production passerait par nginx.
+- Le service de paiement n'est joignable que par collection-service (NetworkPolicy, appliquée si le réseau du cluster
+  les gère) et exige de toute façon le jeton de service de collection-service.
 - Le service des annonces reste à une seule copie : les annonces de démonstration ne doivent être créées qu'une fois.

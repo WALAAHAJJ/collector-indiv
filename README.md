@@ -25,7 +25,7 @@ Le détail de chaque fonctionnalité est dans [docs/fonctionnalites.md](docs/fon
                      ▼
               collection-service (8081) ──▶ RabbitMQ ──▶ notification-service (8083)
                 │         │                                 │
-                │         └── HTTP ──▶ payment-service (8084)
+                │         └── HTTP ──▶ payment-service (réseau interne)
                 │                            │
            PostgreSQL (5433)       PostgreSQL (5436)    PostgreSQL (5435)
 ```
@@ -34,7 +34,7 @@ Le détail de chaque fonctionnalité est dans [docs/fonctionnalites.md](docs/fon
 - **gateway** : point d'entrée unique de l'API (Caddy, `gateway/Caddyfile`) : le site n'appelle que `http://localhost:8090`, qui envoie chaque requête au bon service. Chaque service vérifie lui-même le jeton.
 - **collection-service** : annonces, modération, commandes. Spring Boot 4.1, Java 21.
 - **notification-service** : notifications de chaque utilisateur, alimentées par les événements RabbitMQ.
-- **payment-service** : paiement par carte (contrôles, trace de chaque tentative, remboursement), appelé par les commandes avec le jeton de l'acheteur.
+- **payment-service** : paiement par carte (contrôles, trace de chaque tentative, remboursement), joignable uniquement par collection-service (port non publié, jeton de service dédié).
 - **Keycloak** : comptes, connexion, rôles, jetons. Chaque service vérifie la signature du jeton.
 
 Chaque service a sa propre base de données, dont le schéma est versionné avec Flyway. Détails et schémas : [docs/architecture.md](docs/architecture.md).
@@ -55,6 +55,7 @@ Le serveur Vite (`npm run dev`) est réservé au développement : il sert le cod
 
 - **Catalogue de démonstration** : mettre `DEMO_DATA=true` dans `.env`, puis `docker compose up -d --build collection-service`. 42 annonces sont créées une seule fois.
 - **Compte administrateur** : créé au premier démarrage à partir de `ADMIN_USERNAME`, `ADMIN_EMAIL` et `ADMIN_PASSWORD` du fichier `.env`.
+- **Paiement** : `PAYMENT_CLIENT_SECRET` (`openssl rand -hex 32`) est le secret du compte de service de collection-service, seul autorisé à appeler payment-service (son port n'est pas publié). Le realm n'étant importé qu'au premier démarrage de Keycloak, une installation existante doit être réinitialisée (`docker compose down -v`) ou recevoir le client `collection-service` par la console Keycloak.
 - **Carte de test** : `4242 4242 4242 4242` est acceptée, `4000 0000 0000 0002` est refusée.
 - **Interfaces** : Keycloak sur `http://localhost:8180`, RabbitMQ sur `http://localhost:15672`.
 

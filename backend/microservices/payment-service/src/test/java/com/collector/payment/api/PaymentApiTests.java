@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -41,15 +40,15 @@ class PaymentApiTests {
     private PaymentRepository repository;
 
     private final UUID alice = UUID.randomUUID();
-    private final UUID bob = UUID.randomUUID();
 
     @BeforeEach
     void cleanDatabase() {
         repository.deleteAll();
     }
 
-    private RequestPostProcessor as(UUID userId) {
-        return jwt().jwt(token -> token.subject(userId.toString()));
+    /** Le jeton de service de collection-service : son sujet est le compte de service, pas un acheteur. */
+    private RequestPostProcessor asService() {
+        return jwt().jwt(token -> token.subject(UUID.randomUUID().toString()).claim("azp", "collection-service"));
     }
 
     private static String body(String amount, String card, String expiry) {
@@ -58,9 +57,14 @@ class PaymentApiTests {
                 """.formatted(amount, card, expiry);
     }
 
-    private ResultActions charge(UUID user, String body) throws Exception {
-        return mockMvc.perform(post("/api/payments").with(as(user))
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+    /** collection-service indique le payeur dans la demande : on l'ajoute au corps. */
+    private ResultActions charge(UUID payer, String body) throws Exception {
+        String withPayer = body.trim().equals("{}")
+                ? "{\"payerId\": \"" + payer + "\"}"
+                : body.replaceFirst("\\{", "{\"payerId\": \"" + payer + "\", ");
+
+        return mockMvc.perform(post("/api/payments").with(asService())
+                .contentType(MediaType.APPLICATION_JSON).content(withPayer));
     }
 
     private UUID acceptedPaymentOf(UUID user) throws Exception {
@@ -81,11 +85,13 @@ class PaymentApiTests {
     }
 
     @Test
-    void rejectsATokenWhoseSubjectIsNotAnId() throws Exception {
-        mockMvc.perform(post("/api/payments").with(jwt().jwt(token -> token.subject("pas-un-identifiant")))
+    void rejectsARequestWithoutPayer() throws Exception {
+        mockMvc.perform(post("/api/payments").with(asService())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body("23.00", "4242424242424242", "12/40")))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
     }
 
     @Test
@@ -133,45 +139,25 @@ class PaymentApiTests {
     }
 
     @Test
-    void theOwnerCanReadAPayment() throws Exception {
+    void aPaymentCanBeReadById() throws Exception {
         UUID id = acceptedPaymentOf(alice);
 
-        mockMvc.perform(get("/api/payments/" + id).with(as(alice)))
+        mockMvc.perform(get("/api/payments/" + id).with(asService()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"));
     }
 
     @Test
-    void anotherUserCannotSeeOrRefundAPayment() throws Exception {
-        UUID id = acceptedPaymentOf(alice);
-
-        mockMvc.perform(get("/api/payments/" + id).with(as(bob))).andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/payments/" + id + "/refund").with(as(bob))).andExpect(status().isNotFound());
-        assertEquals(PaymentStatus.SUCCEEDED, repository.findById(id).orElseThrow().getStatus());
-    }
-
-    @Test
-    void anAdministratorCanRefundSomeoneElsesPayment() throws Exception {
-        UUID id = acceptedPaymentOf(alice);
-
-        mockMvc.perform(post("/api/payments/" + id + "/refund")
-                        .with(jwt().jwt(token -> token.subject(bob.toString()))
-                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("REFUNDED"));
-    }
-
-    @Test
     void anAcceptedPaymentCanBeRefundedOnlyOnce() throws Exception {
         UUID id = acceptedPaymentOf(alice);
 
-        mockMvc.perform(post("/api/payments/" + id + "/refund").with(as(alice)))
+        mockMvc.perform(post("/api/payments/" + id + "/refund").with(asService()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REFUNDED"))
                 .andExpect(jsonPath("$.refundedAt").exists());
 
-        mockMvc.perform(post("/api/payments/" + id + "/refund").with(as(alice)))
+        mockMvc.perform(post("/api/payments/" + id + "/refund").with(asService()))
                 .andExpect(status().isConflict());
     }
 
@@ -180,13 +166,13 @@ class PaymentApiTests {
         Payment declined = repository.save(Payment.declined(
                 alice, new BigDecimal("10.00"), "0002", "refus", Instant.parse("2026-06-15T10:00:00Z")));
 
-        mockMvc.perform(post("/api/payments/" + declined.getId() + "/refund").with(as(alice)))
+        mockMvc.perform(post("/api/payments/" + declined.getId() + "/refund").with(asService()))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void anUnknownPaymentIsNotFound() throws Exception {
-        mockMvc.perform(get("/api/payments/" + UUID.randomUUID()).with(as(alice)))
+        mockMvc.perform(get("/api/payments/" + UUID.randomUUID()).with(asService()))
                 .andExpect(status().isNotFound());
     }
 }

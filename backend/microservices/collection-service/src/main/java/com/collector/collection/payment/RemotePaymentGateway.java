@@ -5,9 +5,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -19,8 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Appelle le service de paiement en HTTP. Le jeton de connexion de l'acheteur est transmis tel quel :
- * le service de paiement sait ainsi qui paie, sans secret partagé entre les deux services.
+ * Appelle le service de paiement en HTTP avec le jeton de service de collection-service (et non celui de l'acheteur) :
+ * payment-service n'accepte que cet appelant, et l'acheteur est indiqué dans la demande de paiement.
  *
  * <p>Un refus de la banque (402) devient {@link PaymentDeclinedException} ; toute autre réponse en erreur,
  * un délai dépassé ou un service arrêté devient {@link PaymentUnavailableException}.
@@ -32,11 +29,14 @@ public class RemotePaymentGateway implements PaymentGateway {
     };
 
     private final RestClient client;
+    private final ServiceTokenProvider tokens;
 
     public RemotePaymentGateway(
             @Value("${app.payment.url}") String baseUrl,
-            @Value("${app.payment.timeout:5s}") Duration timeout
+            @Value("${app.payment.timeout:5s}") Duration timeout,
+            ServiceTokenProvider tokens
     ) {
+        this.tokens = tokens;
         JdkClientHttpRequestFactory requestFactory =
                 new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(timeout).build());
         requestFactory.setReadTimeout(timeout);
@@ -45,8 +45,9 @@ public class RemotePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public PaymentReceipt charge(CardDetails card, BigDecimal amount) {
+    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount) {
         Map<String, Object> request = Map.of(
+                "payerId", payerId.toString(),
                 "amount", amount,
                 "cardNumber", card.number(),
                 "cardHolder", card.holder(),
@@ -87,7 +88,7 @@ public class RemotePaymentGateway implements PaymentGateway {
     private Reply call(HttpMethod method, String path, Object body) {
         try {
             RestClient.RequestBodySpec spec = client.method(method).uri(path)
-                    .headers(headers -> bearerToken().ifPresent(headers::setBearerAuth));
+                    .headers(headers -> headers.setBearerAuth(tokens.token()));
 
             if (body != null) {
                 spec = spec.contentType(MediaType.APPLICATION_JSON).body(body);
@@ -108,14 +109,6 @@ public class RemotePaymentGateway implements PaymentGateway {
         } catch (RuntimeException exception) {
             return Map.of();
         }
-    }
-
-    private static java.util.Optional<String> bearerToken() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        return authentication instanceof JwtAuthenticationToken jwt
-                ? java.util.Optional.of(jwt.getToken().getTokenValue())
-                : java.util.Optional.empty();
     }
 
     private record Reply(int status, Map<String, Object> body) {

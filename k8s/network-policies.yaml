@@ -1,0 +1,22 @@
+# Le service de paiement ne doit être joint que par collection-service.
+# Les NetworkPolicy ne sont appliquées que si le réseau du cluster les gère (Calico, Cilium, kind avec Calico...) ;
+# sinon elles sont ignorées sans erreur. Le jeton de service vérifié par payment-service reste la protection principale.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payment-service-from-collection-only
+  namespace: collector
+spec:
+  podSelector:
+    matchLabels:
+      app: payment-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: collection-service
+      ports:
+        - port: 8080
+          protocol: TCP

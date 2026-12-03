@@ -9,3 +9,4 @@ resources:
   - keycloak.yaml
   - services.yaml
   - frontend.yaml
+  - network-policies.yaml

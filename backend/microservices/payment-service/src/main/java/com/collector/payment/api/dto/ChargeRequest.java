@@ -9,9 +9,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
-/** Demande de paiement. Le format est contrôlé ici, la validité de la carte par la banque simulée. */
+/** Demande de paiement faite par collection-service pour le compte de l'acheteur (payerId). Le format est contrôlé ici, la validité de la carte par la banque simulée. */
 public record ChargeRequest(
+        @NotNull UUID payerId,
         @NotNull @DecimalMin(value = "0.01", message = "Le montant doit être positif")
         @DecimalMax(value = "100000.00", message = "Montant trop élevé")
         @Digits(integer = 6, fraction = 2, message = "Montant invalide") BigDecimal amount,

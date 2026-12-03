@@ -1,6 +1,6 @@
 # API
 
-Routes du collection-service (port 8081), du notification-service (port 8083) et du payment-service (port 8084). « jeton » désigne le jeton de connexion émis par Keycloak : l'utilisateur est toujours celui du jeton, jamais celui de la requête.
+Routes du collection-service (port 8081), du notification-service (port 8083) et du payment-service (interne : son port n'est pas publié). « jeton » désigne le jeton de connexion émis par Keycloak : l'utilisateur est toujours celui du jeton, jamais celui de la requête.
 
 | Route | Accès | Rôle |
 |---|---|---|
@@ -33,13 +33,13 @@ Routes du collection-service (port 8081), du notification-service (port 8083) et
 
 ## Paiements (payment-service)
 
-Appelées par le collection-service, qui transmet le jeton de l'acheteur : le payeur est toujours le sujet du jeton.
+Appelées uniquement par le collection-service avec son jeton de service (client Keycloak `collection-service`, audience `payment-service`) ; un jeton d'utilisateur est refusé (401). Le collection-service a déjà authentifié l'acheteur et contrôlé ses droits : il indique le payeur (`payerId`) dans la demande.
 
 | Route | Accès | Rôle |
 |---|---|---|
-| `POST /api/payments` | jeton | Prélever un montant (carte, titulaire, expiration, cryptogramme). 201 si accepté, 402 si refusé (la tentative est conservée), 400 si la requête est invalide |
-| `GET /api/payments/{id}` | jeton | Lire un paiement (404 s'il n'est pas à soi) ; seuls les 4 derniers chiffres de la carte existent |
-| `POST /api/payments/{id}/refund` | jeton | Rembourser un paiement accepté, une seule fois (409 sinon, 404 s'il n'est pas à soi) |
+| `POST /api/payments` | jeton de service | Prélever un montant (carte, titulaire, expiration, cryptogramme). 201 si accepté, 402 si refusé (la tentative est conservée), 400 si la requête est invalide (payeur absent compris) |
+| `GET /api/payments/{id}` | jeton de service | Lire un paiement (404 s'il n'existe pas) ; seuls les 4 derniers chiffres de la carte existent |
+| `POST /api/payments/{id}/refund` | jeton de service | Rembourser un paiement accepté, une seule fois (409 sinon, 404 s'il n'existe pas) |
 
 Cartes de test : `4242 4242 4242 4242` est acceptée, `4000 0000 0000 0002` est toujours refusée, une date passée est refusée.
 

@@ -23,7 +23,7 @@ public class FakePaymentGateway implements PaymentGateway {
     private final AtomicBoolean down = new AtomicBoolean(false);
 
     @Override
-    public PaymentReceipt charge(CardDetails card, BigDecimal amount) {
+    public PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount) {
         if (down.get()) {
             throw new PaymentUnavailableException("Service de paiement arrêté (test).");
         }

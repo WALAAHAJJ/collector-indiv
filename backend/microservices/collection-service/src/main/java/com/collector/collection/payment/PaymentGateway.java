@@ -1,6 +1,7 @@
 package com.collector.collection.payment;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 /**
  * Le prestataire de paiement, vu du site. Le service des commandes ne connaît que ce contrat :
@@ -9,12 +10,12 @@ import java.math.BigDecimal;
 public interface PaymentGateway {
 
     /**
-     * Prélève le montant sur la carte.
+     * Prélève le montant sur la carte de l'acheteur (payerId).
      *
      * @throws PaymentDeclinedException si le paiement est refusé
      * @throws PaymentUnavailableException si le service de paiement ne répond pas correctement
      */
-    PaymentReceipt charge(CardDetails card, BigDecimal amount);
+    PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount);
 
     /**
      * Rembourse un paiement accepté (compensation d'un achat qui n'a pas pu aboutir).
