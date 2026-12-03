@@ -106,7 +106,7 @@ describe("ListingForm", () => {
   });
 
   it("corrige une annonce refusée en la modifiant, sans en créer une seconde", async () => {
-    const fetchMock = mockFetch((url, init) =>
+    const fetchMock = mockFetch((_url, init) =>
       init?.method === "PUT"
         ? jsonResponse(approvedListing, 200)
         : jsonResponse(
