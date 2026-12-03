@@ -3,6 +3,7 @@ name: Secrets
 # Recherche de mots de passe, jetons et clés oubliés dans tout l'historique Git.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
