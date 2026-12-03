@@ -25,7 +25,8 @@ Ce document liste tous les outils, langages et services utilisés dans Collector
 | Maven et son wrapper `mvnw` | wrapper fourni | Compile, teste et empaquette. Le wrapper évite d'installer Maven. | `mvnw` dans chaque service |
 | React | 19.2 | Construit l'interface en composants. | `frontend/src` |
 | TypeScript | 6.0 | Ajoute des types à JavaScript pour repérer les erreurs avant l'exécution. | `frontend/` |
-| Vite | 8 | Serveur de développement, build de production et proxy vers les deux services. | `frontend/vite.config.ts` |
+| Vite | 8 | Serveur de développement (proxy vers la gateway) et compilation du site pour la production. | `frontend/vite.config.ts` |
+| nginx | 1.28 (sans privilèges) | Sert le site compilé en production et relaie `/api` vers la gateway ou les services. Aucun code source dans l'image. | `frontend/Dockerfile`, `frontend/nginx/default.conf.template` |
 | Node.js | 24 (CI) | Exécute Vite, les tests et le lint. | `.github/workflows/ci.yml` |
 
 ## 2. Données et sécurité applicative

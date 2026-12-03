@@ -12,7 +12,7 @@ Collector manipule des comptes, des échanges entre particuliers et, à terme, d
 | payment-service | Java 21, Spring Boot 4.1.2, port 8084 | Paiements et remboursements | montants, 4 derniers chiffres de carte |
 | notification-service | Java 21, Spring Boot 4.1.2, port 8083 | Notifications des utilisateurs | notifications personnelles |
 | collection-service | Java 21, Spring Boot 4.1.2, port 8081 | Annonces, modération, back-office | annonces, identifiants de vendeurs |
-| frontend | React 19, Vite 8, port 5173 | Site | aucune (jeton gardé en mémoire, jamais dans le stockage du navigateur) |
+| frontend | React 19 compilé, servi par nginx (port 8080 dans l'image, 5173 en développement) | Site | aucune (jeton gardé en mémoire, jamais dans le stockage du navigateur) |
 | base de Keycloak | PostgreSQL 17, port 5434 | Stockage des comptes de Keycloak | comptes, mots de passe hachés |
 | base des annonces | PostgreSQL 17, port 5433 | Stockage du collection-service | annonces |
 | intégration continue | GitHub Actions | Tests, analyses, build | secret `SONAR_TOKEN` |

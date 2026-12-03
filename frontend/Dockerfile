@@ -1,21 +1,28 @@
-FROM node:24-alpine
+# Image de PRODUCTION : le site est compilé une seule fois (code minifié, sans sources),
+# puis servi par nginx. L'image finale ne contient ni Node, ni le code source, ni les dépendances.
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci
 
-COPY index.html ./
-COPY vite.config.ts ./
+COPY index.html vite.config.ts tsconfig*.json ./
+COPY public ./public
 COPY src ./src
 
-# Décommente cette ligne si ton dossier frontend/public existe.
-# COPY public ./public
+RUN npx vite build
 
-# Le serveur de développement s'exécute avec le compte « node », pas en root.
-RUN chown -R node:node /app
-USER node
+# nginx sans privilèges : le serveur s'exécute avec un compte ordinaire, sur le port 8080.
+FROM nginxinc/nginx-unprivileged:1.28-alpine
 
-EXPOSE 5173
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+# Où le site envoie /api : la gateway par défaut, ou chaque service directement (Kubernetes).
+# Seules les variables API_* sont remplacées dans le modèle, les variables de nginx ($host…) restent intactes.
+ENV API_COLLECTION_URL=http://gateway:8080 \
+    API_NOTIFICATION_URL=http://gateway:8080 \
+    NGINX_ENVSUBST_FILTER=^API_
+
+EXPOSE 8080
