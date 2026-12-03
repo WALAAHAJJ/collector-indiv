@@ -20,9 +20,11 @@ COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 
 # Où le site envoie /api : la gateway par défaut, ou chaque service directement (Kubernetes).
-# Seules les variables API_* sont remplacées dans le modèle, les variables de nginx ($host…) restent intactes.
+# Seules les variables API_* et le résolveur DNS sont remplacés dans le modèle, les variables de nginx ($host…) restent intactes.
+# Les adresses sont données sans chemin (http://hôte:port).
 ENV API_COLLECTION_URL=http://gateway:8080 \
     API_NOTIFICATION_URL=http://gateway:8080 \
-    NGINX_ENVSUBST_FILTER=^API_
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER=^(API_|NGINX_LOCAL_RESOLVERS)
 
 EXPOSE 8080
