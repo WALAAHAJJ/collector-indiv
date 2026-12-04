@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -61,6 +62,9 @@ public class ListingEventListener {
             }
         } catch (IllegalArgumentException exception) {
             LOGGER.warn("Événement d'annonce ignoré : {}", exception.getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            // Deux livraisons simultanées du même message : l'autre a déjà créé la notification.
+            LOGGER.info("Événement déjà traité, ignoré.");
         }
     }
 
@@ -82,14 +86,14 @@ public class ListingEventListener {
         BigDecimal sellerNet = new BigDecimal(header(message, "sellerNet"));
         String listingName = new String(message.getBody(), StandardCharsets.UTF_8);
 
-        service.create(sellerId, NotificationType.ORDER_SOLD, saleText(listingName, sellerNet), listingId);
+        UUID orderId = optionalUuidHeader(message, "orderId");
 
         // l'acheteur n'est pas dans les anciens messages : sans lui, seul le vendeur est prévenu
         String buyer = optionalHeader(message, "buyerId");
-        if (buyer != null && !buyer.isBlank()) {
-            service.create(uuidHeader(message, "buyerId"), NotificationType.ORDER_PAID,
-                    paidText(listingName), listingId);
-        }
+        UUID buyerId = buyer == null || buyer.isBlank() ? null : uuidHeader(message, "buyerId");
+
+        // tout est lu avant d'écrire : un message incomplet ne laisse aucune notification à moitié créée
+        service.createSale(orderId, listingId, sellerId, saleText(listingName, sellerNet), buyerId, paidText(listingName));
     }
 
     /** Corps : nom de l'annonce ; en-têtes : listingId et l'identifiant du destinataire (acheteur ou vendeur). */
@@ -98,7 +102,8 @@ public class ListingEventListener {
         UUID listingId = uuidHeader(message, "listingId");
         String listingName = new String(message.getBody(), StandardCharsets.UTF_8);
 
-        service.create(recipientId, type, orderStepText(type, listingName), listingId);
+        service.createOnce(recipientId, type, orderStepText(type, listingName), listingId,
+                optionalUuidHeader(message, "orderId"));
     }
 
     static String orderStepText(NotificationType type, String listingName) {
@@ -168,6 +173,11 @@ public class ListingEventListener {
             throw new IllegalArgumentException("en-tête « " + name + " » manquant");
         }
         return value;
+    }
+
+    private static UUID optionalUuidHeader(Message message, String name) {
+        String value = optionalHeader(message, name);
+        return value == null || value.isBlank() ? null : uuidHeader(message, name);
     }
 
     private static UUID uuidHeader(Message message, String name) {

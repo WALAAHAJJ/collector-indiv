@@ -38,6 +38,9 @@ public class Notification {
 
     private Instant readAt;
 
+    /** Commande à l'origine de la notification, vide pour une décision sur une annonce. */
+    private UUID orderId;
+
     protected Notification() {
     }
 
@@ -47,6 +50,11 @@ public class Notification {
         this.message = message;
         this.listingId = listingId;
         this.createdAt = createdAt;
+    }
+
+    public Notification(UUID userId, NotificationType type, String message, UUID listingId, Instant createdAt, UUID orderId) {
+        this(userId, type, message, listingId, createdAt);
+        this.orderId = orderId;
     }
 
     public UUID getId() {
@@ -75,6 +83,10 @@ public class Notification {
 
     public Instant getReadAt() {
         return readAt;
+    }
+
+    public UUID getOrderId() {
+        return orderId;
     }
 
     public boolean isRead() {
