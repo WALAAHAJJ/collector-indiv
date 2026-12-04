@@ -87,7 +87,7 @@ La CI compte sept jobs : frontend, collection-service avec Sonar, notification-s
 
 | Outil | Version | À quoi il sert | Où |
 |---|---|---|---|
-| Trivy | 0.70.0 | Cherche des failles dans les dépendances, des secrets oubliés et des erreurs de configuration. Fait échouer la CI sur une faille haute ou critique. | job « Scan de sécurité » |
+| Trivy | 0.70.0 | Cherche des failles dans les dépendances, des secrets oubliés et des erreurs de configuration, puis dans les images finales. Fait échouer la CI (ou le CD, avant signature) sur une faille haute ou critique. | jobs « Scan de sécurité » et « Image Docker », CD |
 | Dependabot | service GitHub | Propose chaque semaine des mises à jour des dépendances Maven, npm, Docker et Actions. | `.github/dependabot.yml` |
 | Secrets GitHub | service GitHub | Garde le jeton Sonar hors du code. | réglages du dépôt |
 | Fichier `.env` non versionné | — | Garde les mots de passe hors du dépôt ; `.env.example` documente les variables. | racine du dépôt |

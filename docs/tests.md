@@ -13,6 +13,7 @@ Ce document décrit les types de tests de Collector, leur rôle, leur place dans
 | Sécurité applicative | Vérifier les accès : 401 sans jeton, 403 pour un utilisateur ordinaire sur les routes d'administration, propriétaire d'une annonce, compte administrateur | MockMvc avec de vrais jetons signés (RS256, de la forme de ceux de Keycloak) | `AdminAccessTests`, `OwnershipSecurityTests`, `AdminBootstrapTests`, `PhotoTests`, `OrderApiTests`, `SoldListingGuardTests`, `SaleEventTests`, `RabbitSaleEventPublisherTests`, `OrderTrackingTests` | inclus ci-dessus |
 | Analyse statique | Repérer les erreurs et mauvaises pratiques sans exécuter le code | ESLint, SonarCloud | CI | à chaque push |
 | Dépendances et configuration | Repérer les failles connues, les secrets oubliés et les erreurs Docker | Trivy | CI | à chaque push |
+| Images finales | Repérer les failles du système de base et des bibliothèques embarquées, telles qu'elles sont livrées | Trivy (image) | CI et CD | à chaque push, puis avant signature |
 | Couverture | Mesurer la part du code exécutée par les tests | JaCoCo (Java), v8 (frontend) | rapports de CI | à chaque push |
 | Construction | Vérifier que chaque service s'empaquette et que l'image Docker se construit | Maven, Docker | CI | à chaque push |
 
@@ -24,7 +25,7 @@ Les tests d'intégration utilisent une base H2 en mémoire, jamais les bases Pos
 
 ## 2. Place des tests dans la CI/CD
 
-Le workflow GitHub Actions se déclenche à chaque push, à chaque pull request (dont celles de Dependabot) et à la demande. Les jobs s'enchaînent : frontend (avec le test de bout en bout), tests et SonarCloud du service des annonces, tests du service de notifications, tests du service de paiement, scan Trivy, puis construction des quatre images Docker. Chaque job ne démarre que si le précédent est vert, et le CD ne publie les images qu'ensuite, sur `main`.
+Le workflow GitHub Actions se déclenche à chaque push, à chaque pull request (dont celles de Dependabot) et à la demande. Les jobs s'enchaînent : frontend (avec le test de bout en bout), tests et SonarCloud du service des annonces, tests du service de notifications, tests du service de paiement, scan Trivy, puis construction des quatre images Docker, chacune scannée par Trivy. Chaque job ne démarre que si le précédent est vert, et le CD ne publie les images qu'ensuite, sur `main` : il vérifie d'abord que la CI de ce commit exact est verte (y compris en lancement manuel), publie chaque image avec le SHA du commit pour seule étiquette, scanne l'image publiée (amd64 et arm64), la signe, puis réunit les quatre digests dans un manifeste de déploiement.
 
 ```mermaid
 flowchart LR
