@@ -26,7 +26,7 @@ Ce document liste tous les outils, langages et services utilisés dans Collector
 | React | 19.2 | Construit l'interface en composants. | `frontend/src` |
 | TypeScript | 6.0 | Ajoute des types à JavaScript pour repérer les erreurs avant l'exécution. | `frontend/` |
 | Vite | 8 | Serveur de développement (proxy vers la gateway) et compilation du site pour la production. | `frontend/vite.config.ts` |
-| nginx | 1.28 (sans privilèges) | Sert le site compilé en production et relaie `/api` vers la gateway ou les services. Aucun code source dans l'image. | `frontend/Dockerfile`, `frontend/nginx/default.conf.template` |
+| nginx | 1.31 mainline, fixé par digest (sans privilèges) | Sert le site compilé en production et relaie `/api` vers la gateway ou les services. Aucun code source dans l'image. | `frontend/Dockerfile`, `frontend/nginx/default.conf.template` |
 | Node.js | 24 (CI) | Exécute Vite, les tests et le lint. | `.github/workflows/ci.yml` |
 
 ## 2. Données et sécurité applicative
@@ -87,7 +87,7 @@ La CI compte sept jobs : frontend, collection-service avec Sonar, notification-s
 
 | Outil | Version | À quoi il sert | Où |
 |---|---|---|---|
-| Trivy | 0.70.0 | Cherche des failles dans les dépendances, des secrets oubliés et des erreurs de configuration. Fait échouer la CI sur une faille haute ou critique. | job « Scan de sécurité » |
+| Trivy | 0.70.0 | Cherche des failles dans les dépendances, des secrets oubliés et des erreurs de configuration, puis dans les images finales. Fait échouer la CI (ou le CD, avant signature) sur une faille haute ou critique. | jobs « Scan de sécurité » et « Image Docker », CD |
 | Dependabot | service GitHub | Propose chaque semaine des mises à jour des dépendances Maven, npm, Docker et Actions. | `.github/dependabot.yml` |
 | Secrets GitHub | service GitHub | Garde le jeton Sonar hors du code. | réglages du dépôt |
 | Fichier `.env` non versionné | — | Garde les mots de passe hors du dépôt ; `.env.example` documente les variables. | racine du dépôt |

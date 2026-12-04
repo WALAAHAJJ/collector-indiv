@@ -27,7 +27,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: ghcr.io/walaahajj/collector-indiv/frontend:latest
+          image: ghcr.io/walaahajj/collector-indiv/frontend
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

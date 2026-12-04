@@ -46,6 +46,8 @@ Chaque nouveau composant (broker de messages, orchestrateur, base de supervision
 | Outil | Ce qu'il cherche | Quand | Effet |
 |---|---|---|---|
 | Trivy | Failles des dépendances (avec correctif disponible), secrets oubliés, erreurs de configuration (Docker), de gravité haute ou critique | à chaque push | **fait échouer la CI** |
+| Trivy (images) | Mêmes failles dans les images finales (système de base, bibliothèques embarquées), en CI puis sur l'image publiée (amd64 et arm64) | CI, puis CD avant signature | **fait échouer la CI, ou le CD : l'image n'est pas signée** |
+| Cosign et manifeste | Chaque image publiée est signée ; le manifeste des quatre digests n'existe que si les quatre sont publiées, scannées et signées ; déploiement par digest | CD | pas de manifeste, pas de déploiement |
 | SonarCloud | Bugs, vulnérabilités, doublons, couverture | à chaque push sur `main` | Quality Gate : conditions sur le code nouveau (couverture, doublons, notes) |
 | Dependabot | Dépendances obsolètes ou vulnérables | chaque semaine | pull requests triées à la main |
 | Tests automatiques | Régressions, contrôle d'accès (401, 403) | à chaque push | font échouer la CI |

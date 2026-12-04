@@ -1,7 +1,8 @@
 # Déploiement Kubernetes
 
 Les mêmes services que `compose.yaml`, décrits pour Kubernetes. Les images viennent de GitHub Container Registry
-(`ghcr.io/walaahajj/collector-indiv/...`), publiées par le workflow CD.
+(`ghcr.io/walaahajj/collector-indiv/...`), publiées par le workflow CD. Les manifestes n'indiquent aucune étiquette
+(`latest` n'existe plus) : une image se déploie par son **digest**, donné par le manifeste de la livraison.
 
 | Fichier | Contenu |
 |---|---|
@@ -29,8 +30,8 @@ kubectl -n collector create configmap keycloak-realm --from-file=keycloak/realm-
 
 # Le fichier .env doit contenir PAYMENT_CLIENT_SECRET (voir .env.example), lu par Keycloak et collection-service.
 
-# 2. Tout le reste
-kubectl apply -k k8s
+# 2. Tout le reste, avec les digests exacts d'une livraison (voir « Déployer une livraison » plus bas)
+kubectl apply -k /tmp/k8s-deploy
 
 # 3. Suivre le démarrage (2 à 3 minutes)
 kubectl -n collector get pods -w
@@ -42,12 +43,31 @@ kubectl -n collector port-forward svc/keycloak 8180:8080
 
 Le site est alors sur http://localhost:5173 et Keycloak sur http://localhost:8180, comme avec Docker Compose.
 
+## Déployer une livraison
+
+Chaque livraison du CD (commit de `main` dont la CI est verte) publie les quatre images avec le SHA du commit pour seule
+étiquette, les scanne avec Trivy (amd64 et arm64), les signe avec Cosign, puis dépose un manifeste de déploiement
+(`images-manifest.json` et `kustomize-images.yaml`) dans les artefacts du run. Le manifeste n'existe que si les quatre
+images sont publiées, scannées et signées.
+
+```bash
+gh run list --workflow CD --limit 5                       # repérer la livraison voulue
+gh run download <id-du-run> -n deploiement-<sha> -D /tmp/livraison
+
+rm -rf /tmp/k8s-deploy && cp -r k8s /tmp/k8s-deploy
+cat /tmp/livraison/kustomize-images.yaml >> /tmp/k8s-deploy/kustomization.yaml
+kubectl apply -k /tmp/k8s-deploy
+```
+
+Chaque image est alors `ghcr.io/...@sha256:...` : ce qui tourne est exactement ce qui a été testé, scanné et signé,
+même si quelqu'un publie ensuite une autre image sous la même étiquette.
+
 ## Commandes utiles
 
 ```bash
 kubectl -n collector scale deployment/payment-service --replicas=3   # monter en charge
 kubectl -n collector logs deploy/collection-service                  # journaux
-kubectl -n collector rollout restart deploy/collection-service       # redémarrer avec la dernière image
+kubectl -n collector rollout restart deploy/collection-service       # redémarrer les pods (même digest)
 kubectl delete namespace collector                                   # tout supprimer
 ```
 

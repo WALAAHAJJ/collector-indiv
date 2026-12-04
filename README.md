@@ -74,7 +74,7 @@ cd backend/microservices/payment-service && ./mvnw -B verify
 cd frontend && npm run test:coverage && npm run lint && npm run build
 ```
 
-À chaque push, la CI (`.github/workflows/ci.yml`) enchaîne le lint, les tests avec couverture, l'analyse SonarCloud, un scan Trivy, puis la construction des quatre images Docker ; chaque étape ne démarre que si la précédente est verte. Une fois la CI verte sur `main`, le CD (`.github/workflows/cd.yml`) publie les quatre images sur GitHub Container Registry (`ghcr.io/walaahajj/collector-indiv/<service>`, étiquettes `latest` et hash du commit). Dependabot propose chaque semaine les mises à jour. Stratégie complète : [docs/tests.md](docs/tests.md).
+À chaque push, la CI (`.github/workflows/ci.yml`) enchaîne le lint, les tests avec couverture, l'analyse SonarCloud, un scan Trivy, puis la construction des quatre images Docker, scannées elles aussi par Trivy ; chaque étape ne démarre que si la précédente est verte. Pour un commit de `main` dont la CI est verte (vérifié aussi en lancement manuel), le CD (`.github/workflows/cd.yml`) publie les quatre images sur GitHub Container Registry (`ghcr.io/walaahajj/collector-indiv/<service>`, étiquette unique : le SHA du commit), les scanne telles que publiées, les signe, puis produit un manifeste des quatre digests : le déploiement se fait par digest (voir [k8s/README.md](k8s/README.md)). Dependabot propose chaque semaine les mises à jour. Stratégie complète : [docs/tests.md](docs/tests.md).
 
 ## Sécurité
 

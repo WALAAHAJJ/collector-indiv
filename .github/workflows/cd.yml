@@ -1,7 +1,8 @@
 name: CD
 
-# Publie les images Docker sur GitHub Container Registry une fois la CI verte sur main.
-# Chaque image est livrée avec sa liste de composants (SBOM), sa provenance de build et une signature Cosign.
+# Publie les images Docker sur GitHub Container Registry, mais seulement pour un commit de main dont la CI est verte.
+# Chaque image est identifiée par le SHA exact du commit (pas de « latest »), scannée telle qu'elle est publiée
+# (amd64 et arm64), signée avec Cosign, puis les quatre digests sont réunis dans un manifeste de déploiement.
 on:
   workflow_run:
     workflows: [CI]
@@ -11,15 +12,51 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 jobs:
-  publish:
-    name: Publier ${{ matrix.image }}
+  # Le déclenchement manuel ne passe pas par la CI : on vérifie ici que le commit livré est sur main
+  # et que sa CI est verte, dans tous les cas.
+  verify:
+    name: Vérifier le commit
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - id: sha
+        run: echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Livraison réservée à main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Seul un commit de main peut être livré (branche demandée : $GITHUB_REF)."
+          exit 1
+
+      - name: La CI de ce commit doit être verte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "$green" -lt 1 ]; then
+            echo "Aucune exécution verte de la CI pour le commit $SHA : rien n'est publié."
+            exit 1
+          fi
+          echo "CI verte pour $SHA."
+
+  publish:
+    name: Publier ${{ matrix.image }}
+    needs: verify
+    runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.verify.outputs.sha }}
 
       # QEMU permet de construire aussi l'image arm64 (Mac Apple Silicon, serveurs Graviton).
       - uses: docker/setup-qemu-action@v4
@@ -48,14 +85,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # le nom de l'image est passé en minuscules, comme l'exige le registre
+      # Une seule étiquette : le SHA complet du commit. Le déploiement se fait par digest, jamais par étiquette.
       - id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}/${{ matrix.image }}
           tags: |
-            type=raw,value=latest
-            type=sha,prefix=,format=short
+            type=raw,value=${{ needs.verify.outputs.sha }}
 
       - uses: sigstore/cosign-installer@v3
 
@@ -72,9 +108,85 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
+      # On scanne l'image réellement publiée (son digest), pour les deux architectures.
+      # Elle n'est signée, et donc déployable, que si le scan est vert.
+      - name: Trivy - image publiée (amd64 et arm64)
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD aquasec/trivy:0.70.0 image \
+              --platform "$platform" \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              "${IMAGE,,}@${DIGEST}"
+          done
+
       # Signature sans clé à conserver : l'identité du workflow GitHub fait foi (Sigstore).
       - name: Signer l'image avec Cosign
         env:
           IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE,,}@${DIGEST}"
+
+      - name: Garder le digest pour le manifeste
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir digest
+          echo "$DIGEST" > "digest/${{ matrix.image }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest/${{ matrix.image }}.txt
+          retention-days: 1
+
+  # Le manifeste n'existe que si les quatre images ont été publiées, scannées et signées :
+  # on ne déploie jamais une livraison à moitié faite.
+  manifest:
+    name: Manifeste de déploiement
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+
+      - name: Réunir les quatre digests
+        env:
+          SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          test "$(ls digests | wc -l)" -eq 4
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          json=$(jq -n --arg sha "$SHA" '{commit: $sha, images: {}}')
+          printf 'images:\n' > kustomize-images.yaml
+          for file in digests/*.txt; do
+            name=$(basename "$file" .txt)
+            digest=$(cat "$file")
+            json=$(echo "$json" | jq --arg n "$repo/$name" --arg d "$digest" '.images[$n] = $d')
+            printf '  - name: %s\n    digest: %s\n' "$repo/$name" "$digest" >> kustomize-images.yaml
+          done
+          echo "$json" > images-manifest.json
+          {
+            echo "## Livraison $SHA"
+            echo
+            echo '```json'
+            cat images-manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deploiement-${{ needs.verify.outputs.sha }}
+          path: |
+            images-manifest.json
+            kustomize-images.yaml
+          retention-days: 90
