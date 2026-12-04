@@ -33,11 +33,12 @@ Routes du collection-service (port 8081), du notification-service (port 8083) et
 
 ## Paiements (payment-service)
 
-Appelées uniquement par le collection-service avec son jeton de service (client Keycloak `collection-service`, audience `payment-service`) ; un jeton d'utilisateur est refusé (401). Le collection-service a déjà authentifié l'acheteur et contrôlé ses droits : il indique le payeur (`payerId`) dans la demande.
+Appelées uniquement par le collection-service avec son jeton de service (client Keycloak `collection-service`, audience `payment-service`) ; un jeton d'utilisateur est refusé (401). Le collection-service a déjà authentifié l'acheteur et contrôlé ses droits : il indique le payeur (`payerId`) dans la demande, avec une clé d'idempotence (`idempotencyKey`) propre à la tentative d'achat : rejouer la même demande renvoie le paiement déjà fait (ou le même refus) sans débiter une seconde fois, et réutiliser la clé pour un autre montant ou un autre payeur répond 409.
 
 | Route | Accès | Rôle |
 |---|---|---|
-| `POST /api/payments` | jeton de service | Prélever un montant (carte, titulaire, expiration, cryptogramme). 201 si accepté, 402 si refusé (la tentative est conservée), 400 si la requête est invalide (payeur absent compris) |
+| `POST /api/payments` | jeton de service | Prélever un montant (carte, titulaire, expiration, cryptogramme). 201 si accepté, 402 si refusé (la tentative est conservée), 400 si la requête est invalide (payeur ou clé d'idempotence absents compris) |
+| `GET /api/payments?succeededBefore=<date ISO>` | jeton de service | Lister les paiements acceptés (non remboursés) créés avant la date : le collection-service les rapproche de ses commandes |
 | `GET /api/payments/{id}` | jeton de service | Lire un paiement (404 s'il n'existe pas) ; seuls les 4 derniers chiffres de la carte existent |
 | `POST /api/payments/{id}/refund` | jeton de service | Rembourser un paiement accepté, une seule fois (409 sinon, 404 s'il n'existe pas) |
 

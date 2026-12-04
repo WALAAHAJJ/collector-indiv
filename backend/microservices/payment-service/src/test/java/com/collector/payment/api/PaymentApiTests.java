@@ -57,14 +57,19 @@ class PaymentApiTests {
                 """.formatted(amount, card, expiry);
     }
 
-    /** collection-service indique le payeur dans la demande : on l'ajoute au corps. */
+    /** collection-service indique le payeur et la clé d'idempotence dans la demande : on les ajoute au corps. */
     private ResultActions charge(UUID payer, String body) throws Exception {
-        String withPayer = body.trim().equals("{}")
-                ? "{\"payerId\": \"" + payer + "\"}"
-                : body.replaceFirst("\\{", "{\"payerId\": \"" + payer + "\", ");
+        return charge(payer, body, UUID.randomUUID());
+    }
+
+    private ResultActions charge(UUID payer, String body, UUID key) throws Exception {
+        String extra = "\"payerId\": \"" + payer + "\", \"idempotencyKey\": \"" + key + "\"";
+        String withExtra = body.trim().equals("{}")
+                ? "{" + extra + "}"
+                : body.replaceFirst("\\{", "{" + extra + ", ");
 
         return mockMvc.perform(post("/api/payments").with(asService())
-                .contentType(MediaType.APPLICATION_JSON).content(withPayer));
+                .contentType(MediaType.APPLICATION_JSON).content(withExtra));
     }
 
     private UUID acceptedPaymentOf(UUID user) throws Exception {
@@ -92,6 +97,63 @@ class PaymentApiTests {
                 .andExpect(status().isBadRequest());
 
         assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsARequestWithoutIdempotencyKey() throws Exception {
+        mockMvc.perform(post("/api/payments").with(asService())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(("{\"payerId\": \"" + alice + "\", ")
+                                + body("23.00", "4242424242424242", "12/40").trim().substring(1)))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void replayingARequestDoesNotChargeTwice() throws Exception {
+        UUID key = UUID.randomUUID();
+        String first = charge(alice, body("23.00", "4242 4242 4242 4242", "12/40"), key)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String second = charge(alice, body("23.00", "4242 4242 4242 4242", "12/40"), key)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+        assertEquals((String) JsonPath.read(first, "$.id"), JsonPath.read(second, "$.id"));
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void replayingADeclinedRequestIsDeclinedAgainWithoutNewTrace() throws Exception {
+        UUID key = UUID.randomUUID();
+        charge(alice, body("23.00", "4000 0000 0000 0002", "12/40"), key).andExpect(status().isPaymentRequired());
+        charge(alice, body("23.00", "4000 0000 0000 0002", "12/40"), key).andExpect(status().isPaymentRequired());
+
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void aKeyReusedForAnotherAmountOrPayerIsRefused() throws Exception {
+        UUID key = UUID.randomUUID();
+        charge(alice, body("23.00", "4242 4242 4242 4242", "12/40"), key).andExpect(status().isCreated());
+
+        charge(alice, body("99.00", "4242 4242 4242 4242", "12/40"), key).andExpect(status().isConflict());
+        charge(UUID.randomUUID(), body("23.00", "4242 4242 4242 4242", "12/40"), key).andExpect(status().isConflict());
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void listsAcceptedPaymentsBeforeADate() throws Exception {
+        UUID accepted = acceptedPaymentOf(alice);
+        UUID refunded = acceptedPaymentOf(alice);
+        mockMvc.perform(post("/api/payments/" + refunded + "/refund").with(asService())).andExpect(status().isOk());
+        charge(alice, body("23.00", "4000 0000 0000 0002", "12/40")).andExpect(status().isPaymentRequired());
+
+        mockMvc.perform(get("/api/payments").param("succeededBefore", "2999-01-01T00:00:00Z").with(asService()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(accepted.toString()));
+        mockMvc.perform(get("/api/payments").param("succeededBefore", "2000-01-01T00:00:00Z").with(asService()))
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

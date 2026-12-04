@@ -1,6 +1,8 @@
 package com.collector.collection.payment;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -10,12 +12,13 @@ import java.util.UUID;
 public interface PaymentGateway {
 
     /**
-     * Prélève le montant sur la carte de l'acheteur (payerId).
+     * Prélève le montant sur la carte de l'acheteur (payerId). La clé d'idempotence identifie cette tentative d'achat :
+     * si la réponse se perd et que l'appel est rejoué avec la même clé, le service de paiement ne débite pas deux fois.
      *
      * @throws PaymentDeclinedException si le paiement est refusé
      * @throws PaymentUnavailableException si le service de paiement ne répond pas correctement
      */
-    PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount);
+    PaymentReceipt charge(UUID payerId, CardDetails card, BigDecimal amount, UUID idempotencyKey);
 
     /**
      * Rembourse un paiement accepté (compensation d'un achat qui n'a pas pu aboutir).
@@ -23,4 +26,11 @@ public interface PaymentGateway {
      * @throws PaymentUnavailableException si le remboursement n'a pas pu être demandé
      */
     void refund(String paymentId);
+
+    /**
+     * Identifiants des paiements acceptés (non remboursés) créés avant la date donnée, pour les rapprocher des commandes.
+     *
+     * @throws PaymentUnavailableException si la liste n'a pas pu être obtenue
+     */
+    List<String> succeededBefore(Instant before);
 }
