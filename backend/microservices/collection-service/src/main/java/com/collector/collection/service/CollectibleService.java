@@ -16,6 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -111,6 +113,12 @@ public class CollectibleService {
         return toResponse(collectible);
     }
 
+    /**
+     * Modifie une annonce du propriétaire. L'annonce est verrouillée comme lors d'un achat : une modification
+     * et un achat simultanés se suivent au lieu de s'écraser (la modification arrive alors sur une annonce vendue
+     * et reçoit un refus 409).
+     */
+    @Transactional
     public CollectibleResponse update(
             UUID id,
             UUID currentUserId,
@@ -178,7 +186,7 @@ public class CollectibleService {
     }
 
     /**
-     * Lit la photo d'une annonce. Les annonces approuvées sont publiques ; les autres
+     * Lit la photo d'une annonce. Les annonces approuvées ou vendues sont publiques ; les autres
      * ne sont visibles que par leur propriétaire et par les administrateurs.
      * {@code currentUserId} vaut {@code null} pour un visiteur non connecté.
      */
@@ -186,7 +194,8 @@ public class CollectibleService {
         Collectible collectible = findEntityById(id);
 
         boolean isOwner = currentUserId != null && collectible.getOwnerId().equals(currentUserId);
-        boolean isPublic = collectible.getStatus() == ListingStatus.APPROVED;
+        // Comme la fiche publique, la photo reste visible une fois l'annonce vendue (« Vendue » avec son image).
+        boolean isPublic = collectible.getStatus() == ListingStatus.APPROVED || collectible.getStatus() == ListingStatus.SOLD;
 
         if (!(admin || isOwner || isPublic) || !collectible.hasPhoto()) {
             throw notFound();
@@ -202,8 +211,9 @@ public class CollectibleService {
                 .toList();
     }
 
+    @Transactional
     public CollectibleResponse approve(UUID id) {
-        Collectible collectible = requireNotSold(findEntityById(id));
+        Collectible collectible = requireNotSold(lockEntityById(id));
         ListingStatus previousStatus = collectible.getStatus();
         collectible.applyModeration(ListingStatus.APPROVED, null);
 
@@ -216,8 +226,9 @@ public class CollectibleService {
         return toResponse(saved);
     }
 
+    @Transactional
     public CollectibleResponse reject(UUID id, String reason) {
-        Collectible collectible = requireNotSold(findEntityById(id));
+        Collectible collectible = requireNotSold(lockEntityById(id));
         ListingStatus previousStatus = collectible.getStatus();
         collectible.applyModeration(ListingStatus.REJECTED, reason);
 
@@ -232,20 +243,32 @@ public class CollectibleService {
 
     @Transactional
     public void deleteAsAdmin(UUID id) {
-        Collectible collectible = requireNotSold(findEntityById(id));
+        Collectible collectible = requireNotSold(lockEntityById(id));
         photoRepository.deleteById(id);
         repository.delete(collectible);
     }
 
+    /** Dans une transaction, l'événement part après la validation : pas de message pour une modification annulée. */
     private void publishStatus(Collectible collectible) {
-        eventPublisher.publish(new ListingStatusEvent(
+        ListingStatusEvent event = new ListingStatusEvent(
                 collectible.getId(),
                 collectible.getOwnerId(),
                 collectible.getName(),
                 collectible.getStatus(),
                 collectible.getModerationReason(),
                 Instant.now()
-        ));
+        );
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    eventPublisher.publish(event);
+                }
+            });
+        } else {
+            eventPublisher.publish(event);
+        }
     }
 
     private void moderate(Collectible collectible) {
@@ -258,7 +281,7 @@ public class CollectibleService {
     }
 
     private Collectible findOwnedEntity(UUID id, UUID currentUserId) {
-        Collectible collectible = findEntityById(id);
+        Collectible collectible = lockEntityById(id);
 
         if (!collectible.getOwnerId().equals(currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
@@ -277,6 +300,14 @@ public class CollectibleService {
         }
 
         return collectible;
+    }
+
+    /**
+     * Lit l'annonce en la verrouillant jusqu'à la fin de la transaction, comme l'achat : toute écriture
+     * (modification, modération, photo, suppression) passe par là, jamais par une lecture sans verrou.
+     */
+    private Collectible lockEntityById(UUID id) {
+        return repository.findByIdForUpdate(id).orElseThrow(this::notFound);
     }
 
     private Collectible findEntityById(UUID id) {
