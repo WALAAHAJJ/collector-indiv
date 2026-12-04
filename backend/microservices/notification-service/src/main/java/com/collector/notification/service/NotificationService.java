@@ -34,6 +34,37 @@ public class NotificationService {
         return repository.save(new Notification(userId, type, message, listingId, now()));
     }
 
+    /**
+     * Crée la notification d'une étape de commande, une seule fois par personne et par étape : RabbitMQ peut livrer
+     * un message plus d'une fois, la seconde livraison ne crée rien. Sans identifiant de commande (anciens messages),
+     * la notification est créée telle quelle.
+     *
+     * @return vrai si la notification a été créée, faux si elle existait déjà
+     */
+    @Transactional
+    public boolean createOnce(UUID userId, NotificationType type, String message, UUID listingId, UUID orderId) {
+        if (orderId != null && repository.existsByUserIdAndTypeAndOrderId(userId, type, orderId)) {
+            return false;
+        }
+
+        repository.save(new Notification(userId, type, message, listingId, now(), orderId));
+        return true;
+    }
+
+    /**
+     * Prévient le vendeur (vente) et l'acheteur (paiement confirmé) dans la même transaction : les deux notifications
+     * sont créées ensemble ou pas du tout, et une livraison répétée du message ne les duplique pas.
+     * L'acheteur peut manquer (anciens messages) : seul le vendeur est alors prévenu.
+     */
+    @Transactional
+    public void createSale(UUID orderId, UUID listingId, UUID sellerId, String sellerMessage, UUID buyerId, String buyerMessage) {
+        createOnce(sellerId, NotificationType.ORDER_SOLD, sellerMessage, listingId, orderId);
+
+        if (buyerId != null) {
+            createOnce(buyerId, NotificationType.ORDER_PAID, buyerMessage, listingId, orderId);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<Notification> list(UUID userId) {
         return repository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, MAX_LISTED));

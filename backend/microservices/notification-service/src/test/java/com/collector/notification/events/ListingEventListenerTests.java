@@ -176,6 +176,72 @@ class ListingEventListenerTests {
     }
 
     @Test
+    void aRedeliveredSaleDoesNotDuplicateNotifications() {
+        UUID buyerId = UUID.randomUUID();
+        Message message = sale("Lot de timbres", "22.00");
+        message.getMessageProperties().setHeader("buyerId", buyerId.toString());
+
+        listener.onListingEvent(message);
+        listener.onListingEvent(message);
+
+        assertEquals(2, repository.count());
+    }
+
+    @Test
+    void aRedeliveredSaleCompletesWhatWasMissingWithoutDuplicatingTheRest() {
+        UUID buyerId = UUID.randomUUID();
+        Message message = sale("Lot de timbres", "22.00");
+        message.getMessageProperties().setHeader("buyerId", buyerId.toString());
+        UUID orderId = UUID.fromString(message.getMessageProperties().getHeader("orderId"));
+        // état laissé par une première livraison interrompue : seul le vendeur a été prévenu
+        service.createOnce(owner, NotificationType.ORDER_SOLD, "déjà là", listing, orderId);
+
+        listener.onListingEvent(message);
+
+        assertEquals(2, repository.count());
+        assertEquals(1, repository.findAll().stream().filter(n -> n.getType() == NotificationType.ORDER_SOLD).count());
+        assertEquals(1, repository.findAll().stream().filter(n -> n.getType() == NotificationType.ORDER_PAID).count());
+    }
+
+    @Test
+    void twoDifferentSalesNotifyTwice() {
+        listener.onListingEvent(sale("Lot de timbres", "22.00"));
+        listener.onListingEvent(sale("Lot de timbres", "22.00"));
+
+        assertEquals(2, repository.count());
+    }
+
+    @Test
+    void aSaleWithAnInvalidBuyerLeavesNoPartialNotification() {
+        Message message = sale("Lot de timbres", "22.00");
+        message.getMessageProperties().setHeader("buyerId", "pas-un-identifiant");
+
+        assertDoesNotThrow(() -> listener.onListingEvent(message));
+
+        assertTrue(repository.findAll().isEmpty());
+    }
+
+    @Test
+    void aRedeliveredOrderStepDoesNotDuplicateTheNotification() {
+        Message message = step("order.shipped", "Montre");
+
+        listener.onListingEvent(message);
+        listener.onListingEvent(message);
+
+        assertEquals(NotificationType.ORDER_SHIPPED, onlyNotification().getType());
+    }
+
+    @Test
+    void aSaleWithoutOrderIdIsStillNotified() {
+        Message message = sale("Lot de timbres", "22.00");
+        message.getMessageProperties().getHeaders().remove("orderId");
+
+        listener.onListingEvent(message);
+
+        assertEquals(NotificationType.ORDER_SOLD, onlyNotification().getType());
+    }
+
+    @Test
     void aSaleWithoutBuyerOnlyNotifiesTheSeller() {
         listener.onListingEvent(sale("Lot de timbres", "22.00"));
 

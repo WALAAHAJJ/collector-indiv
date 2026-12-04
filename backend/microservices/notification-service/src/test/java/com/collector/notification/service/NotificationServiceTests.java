@@ -15,6 +15,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 class NotificationServiceTests {
@@ -43,6 +44,36 @@ class NotificationServiceTests {
         assertFalse(created.isRead());
         assertEquals(listing, created.getListingId());
         assertEquals(1, service.countUnread(user));
+    }
+
+    @Test
+    void anOrderStepNotifiesAPersonOnlyOnce() {
+        UUID order = UUID.randomUUID();
+
+        assertTrue(service.createOnce(user, NotificationType.ORDER_SHIPPED, "Expédiée", null, order));
+        assertFalse(service.createOnce(user, NotificationType.ORDER_SHIPPED, "Expédiée", null, order));
+
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void theSameStepOfAnotherOrderOrAnotherPersonIsKept() {
+        UUID order = UUID.randomUUID();
+
+        service.createOnce(user, NotificationType.ORDER_SHIPPED, "Expédiée", null, order);
+        service.createOnce(user, NotificationType.ORDER_SHIPPED, "Expédiée", null, UUID.randomUUID());
+        service.createOnce(UUID.randomUUID(), NotificationType.ORDER_SHIPPED, "Expédiée", null, order);
+        service.createOnce(user, NotificationType.ORDER_DELIVERED, "Reçue", null, order);
+
+        assertEquals(4, repository.count());
+    }
+
+    @Test
+    void withoutOrderIdNothingIsDeduplicated() {
+        service.createOnce(user, NotificationType.ORDER_SOLD, "Vendu", null, null);
+        service.createOnce(user, NotificationType.ORDER_SOLD, "Vendu", null, null);
+
+        assertEquals(2, repository.count());
     }
 
     @Test
