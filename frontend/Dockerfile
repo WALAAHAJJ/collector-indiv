@@ -16,6 +16,12 @@ RUN npx vite build
 # nginx sans privilèges : le serveur s'exécute avec un compte ordinaire, sur le port 8080.
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 
+# Les paquets du système de base sont mis à jour à la construction : l'image publiée de nginx a toujours quelques
+# semaines de retard, et le scan Trivy des images finales refuse les failles hautes ou critiques qui ont un correctif.
+USER root
+RUN apk upgrade --no-cache
+USER nginx
+
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 
