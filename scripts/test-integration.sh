@@ -211,6 +211,30 @@ check "l'acheteur ne peut pas expédier" "403" "$(http POST "$API/api/orders/$OR
 check "l'acheteur confirme la réception" "200" "$(http POST "$API/api/orders/$ORDER_ID/deliver" "$BUYER_TOKEN")"
 check "le reçu PDF est disponible pour l'acheteur" "200" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $BUYER_TOKEN" "$API/api/orders/$ORDER_ID/receipt")"
 
+# ---------------------------------------------------------------------------------------------------
+step "8. RabbitMQ arrêté pendant un achat : l'événement n'est pas perdu (boîte d'envoi)"
+
+check "une seconde annonce est mise en vente" "201" "$(http POST "$API/api/collectibles" "$SELLER_TOKEN" "$(listing "Seconde carte $RUN" "Autre carte en bon état" 12.00)")"
+SECOND_ID="$(body | jq -r .id)"
+outbox_is_empty() { [ "$(psql_in collection-db "$POSTGRES_DB" "select count(*) from outbox_events where published_at is null")" = "0" ]; }
+wait_for "tous les événements précédents sont envoyés" 60 outbox_is_empty
+
+docker compose stop rabbitmq >/dev/null 2>&1
+ok "RabbitMQ est arrêté"
+
+check "l'achat réussit malgré RabbitMQ arrêté" "201" "$(http POST "$API/api/orders" "$BUYER_TOKEN" "$(purchase "$SECOND_ID" 4242424242424242)")"
+check "l'événement de vente attend dans la boîte d'envoi" "true" \
+  "$([ "$(psql_in collection-db "$POSTGRES_DB" "select count(*) from outbox_events where published_at is null and routing_key='order.paid'")" -ge 1 ] && echo true || echo false)"
+
+docker compose start rabbitmq >/dev/null 2>&1
+ok "RabbitMQ est redémarré"
+
+two_sale_notifications() { [ "$(sold_notifications)" -ge 2 ]; }
+wait_for "le vendeur reçoit la seconde notification de vente après le retour de RabbitMQ" 180 two_sale_notifications
+sleep 5
+check "toujours une notification par vente (pas de doublon)" "2" "$(sold_notifications)"
+wait_for "la boîte d'envoi est vide" 30 outbox_is_empty
+
 echo
 if [ "$FAILURES" -eq 0 ]; then
   echo "Test d'intégration réussi."

@@ -9,13 +9,15 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.UUID;
 
 /**
+ * (Envoi direct, sans boîte d'envoi : n'est plus utilisé par l'application, qui passe par {@link OutboxEventPublisher}
+ * et {@link OutboxRelay}. Sert encore à construire les messages.)
+ *
  * Publie l'expédition ({@code order.shipped}), la réception ({@code order.delivered}) et le remboursement
  * ({@code order.refunded}) sur l'échange des événements. Comme pour les ventes, la publication est « au mieux » : une commande déjà mise à jour
  * ne doit pas échouer parce que RabbitMQ est arrêté.
@@ -23,7 +25,6 @@ import java.util.UUID;
  * <p>Le corps est le nom de l'annonce ; les identifiants de la commande, de l'annonce, de l'acheteur
  * et du vendeur sont dans les en-têtes : le service de notifications choisit lui-même le destinataire.
  */
-@Component
 public class RabbitOrderStatusEventPublisher implements OrderStatusEventPublisher {
 
     public static final String SHIPPED_KEY = "order.shipped";

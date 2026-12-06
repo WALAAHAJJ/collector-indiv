@@ -24,6 +24,13 @@ L'interface est ensuite sur `http://localhost:8080`. Pour tout arrêter : `docke
 - Pour chaque service : temps de réponse, taux d'erreurs, utilisation du processeur et de la mémoire.
 - Les journaux regroupés par motif, pour repérer une erreur qui se répète.
 
+## Surveillance de RabbitMQ et alerte de la boîte d'envoi
+
+- `/actuator/health` des services des annonces et des notifications affiche l'état de RabbitMQ (`rabbit`) : il passe à `DOWN` si le broker est injoignable. Les sondes Kubernetes, elles, ne regardent que `/actuator/health/liveness` et `/actuator/health/readiness` : une panne de RabbitMQ est signalée sans retirer les services du trafic.
+- Le service des annonces écrit chaque événement dans la table `outbox_events` avant de l'envoyer. Si RabbitMQ est arrêté, les événements s'accumulent (colonne `published_at` vide) et repartent à son retour.
+- **Alerte** : si le plus ancien événement attend depuis plus de 5 minutes, le service journalise une erreur commençant par `ALERTE boîte d'envoi` (au plus une fois par minute), avec le nombre d'événements bloqués. Dans Coroot, ce motif apparaît dans les journaux regroupés ; il peut servir de condition d'alerte (courriel ou webhook). La même alerte se règle sur `/actuator/health` en `DOWN` pendant plus de quelques minutes.
+- Requête de contrôle : `select count(*), min(created_at) from outbox_events where published_at is null;` (les événements en attente et le plus ancien).
+
 ## Limites
 
 - Coroot a besoin d'un noyau Linux récent avec eBPF. Sous Docker Desktop (Mac ou Windows), les conteneurs tournent dans une machine virtuelle Linux : le fonctionnement complet n'est pas garanti et n'a pas été vérifié ici. Sur un serveur Linux, c'est le cas d'usage prévu.

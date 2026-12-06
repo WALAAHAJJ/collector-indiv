@@ -16,8 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -291,16 +289,9 @@ public class CollectibleService {
                 Instant.now()
         );
 
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    eventPublisher.publish(event);
-                }
-            });
-        } else {
-            eventPublisher.publish(event);
-        }
+        // Écrit dans la boîte d'envoi, dans la transaction en cours : le changement de statut et son événement
+        // sont enregistrés ensemble.
+        eventPublisher.publish(event);
     }
 
     private void moderate(Collectible collectible) {

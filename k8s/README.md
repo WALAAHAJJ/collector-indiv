@@ -14,7 +14,7 @@ Les mêmes services que `compose.yaml`, décrits pour Kubernetes. Les images vie
 | `services.yaml` | collection-service, notification-service, payment-service |
 | `frontend.yaml` | interface web |
 
-Chaque service a une sonde de démarrage, de disponibilité et de vie (`/actuator/health`), des limites de mémoire
+Chaque service a une sonde de démarrage, de disponibilité et de vie (`/actuator/health/liveness` et `/actuator/health/readiness` pour les services qui utilisent RabbitMQ : une panne de RabbitMQ n'y retire pas le service du trafic, elle reste visible dans `/actuator/health`), des limites de mémoire
 et des capacités Linux retirées.
 
 ## Lancer sur sa machine

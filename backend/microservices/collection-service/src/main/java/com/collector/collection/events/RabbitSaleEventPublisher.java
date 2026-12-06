@@ -8,20 +8,21 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.UUID;
 
 /**
+ * (Envoi direct, sans boîte d'envoi : n'est plus utilisé par l'application, qui passe par {@link OutboxEventPublisher}
+ * et {@link OutboxRelay}. Sert encore à construire les messages.)
+ *
  * Publie les ventes sur le même échange RabbitMQ que les statuts d'annonce, avec la clé
  * {@code order.paid}. Comme pour les statuts, la publication est « au mieux » : une vente
  * déjà payée ne doit pas échouer parce que RabbitMQ est arrêté.
  *
  * <p>Le corps du message est le nom de l'annonce ; les autres informations sont dans les en-têtes.
  */
-@Component
 public class RabbitSaleEventPublisher implements SaleEventPublisher {
 
     public static final String ROUTING_KEY = "order.paid";
