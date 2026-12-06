@@ -29,8 +29,14 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Boîte d'envoi : les événements sont écrits avec la modification, puis envoyés même si RabbitMQ était arrêté. */
-@SpringBootTest
+/**
+ * Boîte d'envoi : les événements sont écrits avec la modification, puis envoyés même si RabbitMQ était arrêté.
+ *
+ * <p>Le pom désactive les événements pendant les tests (app.events.enabled=false) ; ce test les active, car il vérifie
+ * justement leur écriture dans la boîte d'envoi. Il ne se connecte jamais à RabbitMQ : la tâche d'envoi est
+ * désactivée en test et l'envoi est joué avec un faux RabbitTemplate.
+ */
+@SpringBootTest(properties = "app.events.enabled=true")
 @AutoConfigureMockMvc
 class OutboxTests {
 
