@@ -1,7 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import IdleWarning from "./IdleWarning";
-import SellerPage from "./SellerPage";
-import { useIdleLogout } from "./useIdleLogout";
+import { useState, useSyncExternalStore } from "react";
 import "./styles/layout.css";
 import "./styles/tones.css";
 import "./styles/header.css";
@@ -16,25 +13,8 @@ import "./styles/admin.css";
 import "./styles/orders.css";
 import "./styles/footer.css";
 import "./styles/info-page.css";
-import ListingForm from "./ListingForm";
-import MyListings from "./MyListings";
-import MyOrders from "./MyOrders";
-import { getToken, subscribe, userFromToken } from "./auth";
-import NotificationBell from "./NotificationBell";
-import { login, logout, register } from "./identity";
-import { fetchCatalog } from "./listingsApi";
-import InfoPage from "./InfoPage";
-import SiteFooter from "./SiteFooter";
-import ListingPage from "./ListingPage";
-import { toCatalogListing, type CatalogListing, type Listing } from "./listing";
-import { formatEuros } from "./money";
-import { LANGUAGES, setLanguage, useLanguage } from "./i18n";
-import { conditionText } from "./listing";
-import { infoHref, listingHref, useRoute } from "./route";
-
-import PurchaseDialog from "./PurchaseDialog";
 import AdminPanel from "./AdminPanel";
-import ObjectArt from "./ObjectArt";
+import { getToken, subscribe, userFromToken } from "./auth";
 import { visualForLabel } from "./categories";
 import {
   NO_FILTERS,
@@ -45,56 +25,52 @@ import {
   paginate,
   sortListings,
 } from "./catalogue";
+import { CatalogueControls } from "./CatalogueControls";
+import CategoryTabs, { type CatalogueView } from "./CategoryTabs";
+import { VISITOR_KEY, useFavorites } from "./favorites";
+import HomeHero from "./HomeHero";
+import HomeSteps from "./HomeSteps";
+import IdleWarning from "./IdleWarning";
+import { login, logout } from "./identity";
+import { useLanguage } from "./i18n";
+import InfoPage from "./InfoPage";
+import ListingForm from "./ListingForm";
+import ListingGrid from "./ListingGrid";
+import ListingPage from "./ListingPage";
+import type { Listing } from "./listing";
+import { formatEuros } from "./money";
+import MyListings from "./MyListings";
+import MyOrders from "./MyOrders";
+import { Pagination } from "./Pagination";
+import PurchaseDialog from "./PurchaseDialog";
+import { useRoute } from "./route";
+import SellerPage from "./SellerPage";
+import SiteFooter from "./SiteFooter";
+import SiteHeader from "./SiteHeader";
+import { useCatalogue } from "./useCatalogue";
+import { useCategories } from "./useCategories";
+import { useIdleLogout } from "./useIdleLogout";
+
 
 /** « Nouveautés » : les annonces les plus récentes d'abord. */
 const NEWEST_FILTERS: CatalogFilters = { ...NO_FILTERS, sort: "newest" };
 
 /** « Bonnes affaires » : les annonces à 20 € ou moins, les moins chères d'abord. */
-const BARGAIN_FILTERS: CatalogFilters = { ...NO_FILTERS, maxPrice: "20", sort: "price-asc" };
-
-/** Petites icônes des deux premiers onglets (les autres utilisent les illustrations des catégories). */
-function TabGlyph({ kind }: Readonly<{ kind: "grid" | "tag" | "new" }>) {
-  return (
-    <svg viewBox="0 0 34 34" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
-      {kind === "grid" ? (
-        <>
-          <rect x="5" y="5" width="10" height="10" rx="2" />
-          <rect x="19" y="5" width="10" height="10" rx="2" />
-          <rect x="5" y="19" width="10" height="10" rx="2" />
-          <rect x="19" y="19" width="10" height="10" rx="2" />
-        </>
-      ) : kind === "new" ? (
-        <path d="m17 4 3.6 8.4 9 .8-6.8 5.9 2 8.9L17 23.4 9.2 28l2-8.9L4.4 13.2l9-.8L17 4Z" />
-      ) : (
-        <>
-          <path d="M5 17 17 5h12v12L17 29 5 17Z" />
-          <circle cx="23" cy="11" r="1.8" />
-        </>
-      )}
-    </svg>
-  );
-}
-import { CatalogueControls } from "./CatalogueControls";
-import { Pagination } from "./Pagination";
-import { VISITOR_KEY, useFavorites } from "./favorites";
-import { useCategories } from "./useCategories";
+const BARGAIN_FILTERS: CatalogFilters = {
+  ...NO_FILTERS,
+  maxPrice: "20",
+  sort: "price-asc",
+};
 
 function App() {
   const { categories: apiCategories, reload: reloadCategories } =
     useCategories();
-  const [listings, setListings] = useState<CatalogListing[]>([]);
   const [category, setCategory] = useState("Tout");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<CatalogFilters>(NO_FILTERS);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const route = useRoute();
-  const { language, t } = useLanguage();
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
-  const languageMenuRef = useRef<HTMLDivElement>(null);
+  const { t } = useLanguage();
   const [showListingForm, setShowListingForm] = useState(false);
   const [showMyListings, setShowMyListings] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
@@ -107,66 +83,11 @@ function App() {
   const sessionUser = userFromToken(useSyncExternalStore(subscribe, getToken));
   const favorites = useFavorites(sessionUser?.id ?? VISITOR_KEY);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-
-  // Les menus déroulants (compte, catégories, langue) se ferment avec Échap ou un clic en dehors.
-  const anyMenuOpen = accountMenuOpen || languageMenuOpen;
-  useEffect(() => {
-    if (!anyMenuOpen) {
-      return;
-    }
-
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") {
-        return;
-      }
-      if (event instanceof MouseEvent) {
-        const target = event.target as Node;
-        if (
-          accountMenuRef.current?.contains(target) ||
-          languageMenuRef.current?.contains(target)
-        ) {
-          return;
-        }
-      }
-      setAccountMenuOpen(false);
-      setLanguageMenuOpen(false);
-    };
-
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [anyMenuOpen]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetchCatalog(category === "Tout" ? "" : category, search.trim())
-      .then((data) => {
-        if (cancelled) return;
-
-        const convertedListings = data.map(toCatalogListing);
-
-        setListings(convertedListings);
-        setError("");
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("unavailable");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [category, search, catalogVersion]);
+  const { listings, loading, error, startReload } = useCatalogue(
+    category,
+    search,
+    catalogVersion,
+  );
 
   const matchingListings = listings
     .map((item) => ({
@@ -174,8 +95,7 @@ function App() {
       ...visualForLabel(item.category, apiCategories),
     }))
     .filter((item) => {
-      const matchesCategory =
-        category === "Tout" || item.category === category;
+      const matchesCategory = category === "Tout" || item.category === category;
       const matchesSearch = item.title
         .toLowerCase()
         .includes(search.toLowerCase());
@@ -216,29 +136,27 @@ function App() {
   }
 
   function handleSearchChange(value: string) {
-    if (value !== search) {
-      setLoading(true);
-    }
-
-    setError("");
+    startReload(value !== search);
     setPage(1);
     setSearch(value);
   }
 
   function handleCategoryChange(value: string) {
-    if (value !== category) {
-      setLoading(true);
-    }
-
-    setError("");
+    startReload(value !== category);
     setPage(1);
     setCategory(value);
   }
 
   /** Entrées de l'en-tête : une même page, plusieurs façons de regarder le catalogue. */
-  function showCatalogueView(view: "all" | "newest" | "bargains" | "favorites", nextCategory = "Tout") {
+  function showCatalogueView(view: CatalogueView, nextCategory = "Tout") {
     handleCategoryChange(nextCategory);
-    setFilters(view === "bargains" ? BARGAIN_FILTERS : view === "newest" ? NEWEST_FILTERS : NO_FILTERS);
+    setFilters(
+      view === "bargains"
+        ? BARGAIN_FILTERS
+        : view === "newest"
+          ? NEWEST_FILTERS
+          : NO_FILTERS,
+    );
     setOnlyFavorites(view === "favorites");
     setPage(1);
   }
@@ -299,11 +217,7 @@ function App() {
     }
 
     if (filteredListings.length === 0 && onlyFavorites && favoritesCount === 0) {
-      return (
-        <p className="empty-state">
-          {t("noFavorites")}
-        </p>
-      );
+      return <p className="empty-state">{t("noFavorites")}</p>;
     }
 
     if (filteredListings.length === 0) {
@@ -315,224 +229,56 @@ function App() {
     }
 
     return (
-    <div className="listing-grid">
-      {pageListings.map((item) => (
-        <article className="listing-card" key={item.id}>
-          <div className={`item-visual ${item.tone}`}>
-            {item.image ? (
-              <img
-                className="listing-photo"
-                src={item.image}
-                alt={item.title}
-              />
-            ) : (
-              <ObjectArt kind={item.art} />
-            )}
-
-            <button
-              type="button"
-              className="favorite"
-              aria-pressed={favorites.isFavorite(item.id)}
-              aria-label={
-                favorites.isFavorite(item.id)
-                  ? t("removeFavorite", { title: item.title })
-                  : t("addFavorite", { title: item.title })
-              }
-              onClick={() => favorites.toggle(item.id)}
-            >
-              {favorites.isFavorite(item.id) ? "♥" : "♡"}
-            </button>
-          </div>
-
-          <div className="item-details">
-            <span className="item-category">{item.category}</span>
-            <h3>{item.title}</h3>
-
-            <div className="item-bottom">
-              <span className="condition">{conditionText(item.condition, t)}</span>
-              <strong>{formatEuros(item.price)}</strong>
-            </div>
-
-            <p className="shipping-cost">
-              {t("shipping", { amount: formatEuros(item.shippingCost) })}
-            </p>
-
-            <a className="details-button" href={listingHref(item.id)}>
-              {t("seeDetail")} <span>→</span>
-            </a>
-          </div>
-        </article>
-      ))}
-    </div>
+      <ListingGrid
+        items={pageListings}
+        isFavorite={favorites.isFavorite}
+        onToggleFavorite={favorites.toggle}
+      />
     );
   }
 
   const onCatalogue = route.name !== "info";
   const bargainsActive =
-    onCatalogue && !onlyFavorites && filters.maxPrice === BARGAIN_FILTERS.maxPrice && filters.sort === BARGAIN_FILTERS.sort;
+    onCatalogue &&
+    !onlyFavorites &&
+    filters.maxPrice === BARGAIN_FILTERS.maxPrice &&
+    filters.sort === BARGAIN_FILTERS.sort;
   const newestActive =
-    onCatalogue && !onlyFavorites && !bargainsActive && filters.sort === NEWEST_FILTERS.sort && category === "Tout";
+    onCatalogue &&
+    !onlyFavorites &&
+    !bargainsActive &&
+    filters.sort === NEWEST_FILTERS.sort &&
+    category === "Tout";
   const favoritesActive = onCatalogue && onlyFavorites;
   const catalogueActive =
-    onCatalogue && !bargainsActive && !newestActive && !favoritesActive && category === "Tout" && !hasActiveFilters(filters);
+    onCatalogue &&
+    !bargainsActive &&
+    !newestActive &&
+    !favoritesActive &&
+    category === "Tout" &&
+    !hasActiveFilters(filters);
   const categoryActive = (name: string) =>
-    onCatalogue && !bargainsActive && !newestActive && !favoritesActive && category === name;
+    onCatalogue &&
+    !bargainsActive &&
+    !newestActive &&
+    !favoritesActive &&
+    category === name;
 
   return (
     <main className="app">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label={t("brandLabel")}>
-          <span className="brand-word">
-            collector<span className="brand-dot">.</span>
-          </span>
-        </a>
-
-        <label className="search header-search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            value={search}
-            onChange={(event) => handleHeaderSearch(event.target.value)}
-            placeholder={t("search")}
-            aria-label={t("searchLabel")}
-          />
-        </label>
-
-        <nav className="navigation" aria-label={t("infoNav")}>
-          <a
-            className={route.name === "info" && route.slug === "comment-ca-marche" ? "info-link active" : "info-link"}
-            aria-current={route.name === "info" && route.slug === "comment-ca-marche" ? "page" : undefined}
-            href={infoHref("comment-ca-marche")}
-          >
-            {t("howItWorks")}
-          </a>
-          <a
-            className={route.name === "info" && route.slug === "faq" ? "active" : undefined}
-            aria-current={route.name === "info" && route.slug === "faq" ? "page" : undefined}
-            href={infoHref("faq")}
-          >
-            {t("help")}
-          </a>
-          <a
-            className={favoritesActive ? "heart active" : "heart"}
-            aria-current={favoritesActive ? "page" : undefined}
-            aria-label={`${t("favorites")} (${favoritesCount})`}
-            href="#catalogue"
-            onClick={() => showCatalogueView("favorites")}
-          >
-            ♡
-          </a>
-        </nav>
-
-        <div className="language-menu" ref={languageMenuRef}>
-          <button
-            type="button"
-            className="language-toggle"
-            aria-haspopup="true"
-            aria-expanded={languageMenuOpen}
-            aria-label={t("language")}
-            onClick={() => setLanguageMenuOpen((open) => !open)}
-          >
-            <span aria-hidden="true">🌐</span> {language.toUpperCase()}
-          </button>
-
-          <div className={languageMenuOpen ? "account-dropdown open" : "account-dropdown"} aria-label={t("language")}>
-            {LANGUAGES.map((item) => (
-              <button
-                key={item.code}
-                type="button"
-                aria-pressed={language === item.code}
-                onClick={() => {
-                  setLanguage(item.code);
-                  setLanguageMenuOpen(false);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="account-actions">
-          {sessionUser ? (
-            <>
-              <div className="account-menu" ref={accountMenuRef}>
-                <button
-                  type="button"
-                  className="account-toggle"
-                  aria-haspopup="true"
-                  aria-expanded={accountMenuOpen}
-                  onClick={() => setAccountMenuOpen((open) => !open)}
-                >
-                  <span className="account-greeting">{t("hello")}, {sessionUser.username}</span>
-                </button>
-
-                <div
-                  className={accountMenuOpen ? "account-dropdown open" : "account-dropdown"}
-                  aria-label={t("myAccount")}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      setShowMyListings(true);
-                    }}
-                  >
-                    {t("myListings")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      setShowMyOrders(true);
-                    }}
-                  >
-                    {t("myOrders")}
-                  </button>
-                  {sessionUser.role === "ADMIN" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        setShowAdmin(true);
-                      }}
-                    >
-                      {t("admin")}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <NotificationBell />
-
-              <button
-                type="button"
-                className="login-button"
-                onClick={handleLogout}
-              >
-                {t("logout")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="login-button"
-                onClick={() => void login()}
-              >
-                {t("login")}
-              </button>
-
-              <button
-                type="button"
-                className="sell-button"
-                onClick={() => void register()}
-              >
-                {t("register")}
-              </button>
-            </>
-          )}
-        </div>
-      </header>
+      <SiteHeader
+        route={route}
+        search={search}
+        onSearch={handleHeaderSearch}
+        user={sessionUser}
+        favoritesCount={favoritesCount}
+        favoritesActive={favoritesActive}
+        onShowFavorites={() => showCatalogueView("favorites")}
+        onOpenMyListings={() => setShowMyListings(true)}
+        onOpenMyOrders={() => setShowMyOrders(true)}
+        onOpenAdmin={() => setShowAdmin(true)}
+        onLogout={handleLogout}
+      />
 
       <div className="trust-band">
         <span>🔒 {t("trustPayment")}</span>
@@ -540,182 +286,84 @@ function App() {
         <span>★ {t("trustReviews")}</span>
       </div>
 
-      <nav className="category-tabs" aria-label={t("mainNav")}>
-        <a
-          className={catalogueActive ? "active" : undefined}
-          aria-current={catalogueActive ? "page" : undefined}
-          href="#catalogue"
-          onClick={() => showCatalogueView("all")}
-        >
-          <TabGlyph kind="grid" />
-          <span>{t("catalogue")}</span>
-        </a>
-        <a
-          className={newestActive ? "active" : undefined}
-          aria-current={newestActive ? "page" : undefined}
-          href="#catalogue"
-          onClick={() => showCatalogueView("newest")}
-        >
-          <TabGlyph kind="new" />
-          <span>{t("newest")}</span>
-        </a>
-        <a
-          className={bargainsActive ? "active" : undefined}
-          aria-current={bargainsActive ? "page" : undefined}
-          href="#catalogue"
-          onClick={() => showCatalogueView("bargains")}
-        >
-          <TabGlyph kind="tag" />
-          <span>{t("bargains")}</span>
-        </a>
-        {apiCategories.map((item) => (
-          <a
-            key={item.name}
-            className={categoryActive(item.name) ? "active" : undefined}
-            aria-current={categoryActive(item.name) ? "page" : undefined}
-            href="#catalogue"
-            onClick={() => showCatalogueView("all", item.name)}
-          >
-            <ObjectArt kind={visualForLabel(item.name, apiCategories).art} size={46} />
-            <span>{item.name}</span>
-          </a>
-        ))}
-      </nav>
+      <CategoryTabs
+        categories={apiCategories}
+        catalogueActive={catalogueActive}
+        newestActive={newestActive}
+        bargainsActive={bargainsActive}
+        categoryActive={categoryActive}
+        onSelect={showCatalogueView}
+      />
 
       {sessionUser && (
         <div className="sell-row">
-          <button type="button" className="sell-button" onClick={() => setShowListingForm(true)}>
+          <button
+            type="button"
+            className="sell-button"
+            onClick={() => setShowListingForm(true)}
+          >
             {t("sell")}
           </button>
         </div>
       )}
 
       {idle.warning && (
-        <IdleWarning secondsLeft={idle.secondsLeft} onStay={idle.stay} onLogout={handleLogout} />
+        <IdleWarning
+          secondsLeft={idle.secondsLeft}
+          onStay={idle.stay}
+          onLogout={handleLogout}
+        />
       )}
 
       {registrationMessage && (
-        <output className="registration-message">
-          {registrationMessage}
-        </output>
+        <output className="registration-message">{registrationMessage}</output>
       )}
 
       {route.name === "home" && (
         <>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">{t("heroEyebrow")}</span>
-
-          <h1>
-            {t("heroTitleBefore")}<em className="marker">{t("heroTitleEm")}</em>{t("heroTitleAfter")}
-          </h1>
-
-          <p>
-            {t("heroText")}
-          </p>
-
-          <a className="hero-link" href="#catalogue">
-            {t("heroExplore")} <span>→</span>
-          </a>
-
-          <dl className="hero-stats">
-            <div>
-              <dt>{t("statListings")}</dt>
-              <dd>{listings.length}</dd>
-            </div>
-            <div>
-              <dt>{t("statCategories")}</dt>
-              <dd>{apiCategories.length}</dd>
-            </div>
-            <div>
-              <dt>{t("statPayment")}</dt>
-              <dd>{t("statSecure")}</dd>
-            </div>
-          </dl>
-        </div>
-
-        {featured && (
-          <a
-            className="hero-featured"
-            href={listingHref(featured.id)}
-            aria-label={t("featuredLabel", { title: featured.title })}
-          >
-            <span className="eyebrow">{t("featuredEyebrow")}</span>
-            <span className={`hero-featured-visual ${featured.tone}`}>
-              {featured.image ? (
-                <img src={featured.image} alt="" />
-              ) : (
-                <ObjectArt kind={featured.art} />
-              )}
-            </span>
-            <span className="hero-featured-title">{featured.title}</span>
-            <span className="hero-featured-bottom">
-              <span>{conditionText(featured.condition, t)}</span>
-              <strong>{formatEuros(featured.price)}</strong>
-            </span>
-          </a>
-        )}
-      </section>
-        </>
-      )}
-
-      {route.name === "home" && (
-        <>
-      <section className="catalogue" id="catalogue">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">{t("catalogueEyebrow")}</span>
-              <h2>{t("catalogueTitle")}</h2>
-            </div>
-          </div>
-
-          <CatalogueControls
-            filters={filters}
-            onChange={handleFiltersChange}
-            count={filteredListings.length}
-            favorites={{
-              count: favoritesCount,
-              active: onlyFavorites,
-              onToggle: handleToggleFavorites,
-            }}
+          <HomeHero
+            listingCount={listings.length}
+            categoryCount={apiCategories.length}
+            featured={featured}
           />
 
-          {renderCatalogue()}
+          <section className="catalogue" id="catalogue">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">{t("catalogueEyebrow")}</span>
+                <h2>{t("catalogueTitle")}</h2>
+              </div>
+            </div>
 
-          <Pagination
-            page={currentPage}
-            pages={totalPages}
-            onChange={handlePageChange}
-          />
-        </section>
+            <CatalogueControls
+              filters={filters}
+              onChange={handleFiltersChange}
+              count={filteredListings.length}
+              favorites={{
+                count: favoritesCount,
+                active: onlyFavorites,
+                onToggle: handleToggleFavorites,
+              }}
+            />
 
-        <section className="home-steps" aria-labelledby="home-steps-title">
-          <span className="eyebrow">{t("stepsEyebrow")}</span>
-          <h2 id="home-steps-title">{t("stepsTitle")}</h2>
-          <ol>
-            <li>
-              <strong>{t("stepFindTitle")}</strong>
-              <span>{t("stepFindText")}</span>
-            </li>
-            <li>
-              <strong>{t("stepBuyTitle")}</strong>
-              <span>{t("stepBuyText")}</span>
-            </li>
-            <li>
-              <strong>{t("stepReceiveTitle")}</strong>
-              <span>{t("stepReceiveText")}</span>
-            </li>
-          </ol>
-          <a className="details-button" href={infoHref("comment-ca-marche")}>
-            {t("readGuide")} <span>→</span>
-          </a>
-        </section>
+            {renderCatalogue()}
+
+            <Pagination
+              page={currentPage}
+              pages={totalPages}
+              onChange={handlePageChange}
+            />
+          </section>
+
+          <HomeSteps />
         </>
       )}
 
       {route.name === "info" && <InfoPage slug={route.slug} />}
 
-      {route.name === "seller" && <SellerPage key={route.id} id={route.id} categories={apiCategories} />}
+      {route.name === "seller" && (
+        <SellerPage key={route.id} id={route.id} categories={apiCategories} />
+      )}
 
       {route.name === "listing" && (
         <ListingPage
