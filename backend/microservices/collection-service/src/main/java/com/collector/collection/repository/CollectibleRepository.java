@@ -18,6 +18,10 @@ public interface CollectibleRepository extends JpaRepository<Collectible, UUID> 
 
     boolean existsByOwnerId(UUID ownerId);
 
+    /** L'annonce refusée la plus récente d'un vendeur portant ce nom : une nouvelle tentative la met à jour au lieu de la dupliquer. */
+    Optional<Collectible> findFirstByOwnerIdAndStatusAndNameIgnoreCaseOrderByCreatedAtDesc(
+            UUID ownerId, ListingStatus status, String name);
+
     List<Collectible> findByStatus(ListingStatus status);
 
     /**
