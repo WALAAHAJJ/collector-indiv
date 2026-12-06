@@ -180,13 +180,14 @@ jobs:
 
       - name: Trivy - dépendances, secrets et configuration
         # deploy/web.Dockerfile est écarté : Caddy doit tourner en root pour écouter les ports 80 et 443 (voir le fichier).
+        # Les manifestes k8s/ sont analysés ; les deux exceptions (Keycloak, RabbitMQ) sont justifiées dans .trivyignore.yaml.
         run: |
           docker run --rm -v "$PWD:/src" aquasec/trivy:0.70.0 fs \
             --scanners vuln,secret,misconfig \
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
             --exit-code 1 \
-            --skip-dirs /src/k8s \
+            --ignorefile /src/.trivyignore.yaml \
             --skip-files /src/deploy/web.Dockerfile \
             /src
 

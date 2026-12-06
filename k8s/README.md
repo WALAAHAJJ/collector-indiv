@@ -15,7 +15,7 @@ Les mêmes services que `compose.yaml`, décrits pour Kubernetes. Les images vie
 | `frontend.yaml` | interface web |
 
 Chaque service a une sonde de démarrage, de disponibilité et de vie (`/actuator/health/liveness` et `/actuator/health/readiness` pour les services qui utilisent RabbitMQ : une panne de RabbitMQ n'y retire pas le service du trafic, elle reste visible dans `/actuator/health`), des limites de mémoire
-et des capacités Linux retirées.
+des capacités Linux retirées, un utilisateur sans privilèges (jamais root) et, quand l'image le permet, un système de fichiers en lecture seule (les dossiers qui doivent rester inscriptibles sont des volumes temporaires). Le scan Trivy du CD analyse ces manifestes ; les deux exceptions (Keycloak et RabbitMQ) sont justifiées dans `.trivyignore.yaml`.
 
 ## Lancer sur sa machine
 
