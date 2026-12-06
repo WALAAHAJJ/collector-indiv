@@ -1,5 +1,5 @@
 import { MY_REVIEWS_URL, orderReviewUrl, sellerReviewsUrl } from "./api";
-import { getToken } from "./auth";
+import { authHeaders } from "./http";
 import { tr } from "./i18n";
 
 export const MAX_COMMENT_LENGTH = 500;
@@ -21,11 +21,6 @@ export type SellerReviews = {
   count: number;
   reviews: Review[];
 };
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 /** Note affichée à la française : 4,5. */
 export function formatRating(value: number): string {

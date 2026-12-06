@@ -1,4 +1,4 @@
-import { getToken } from "./auth";
+import { authHeaders } from "./http";
 import { tr, type TextKey } from "./i18n";
 
 export type OrderStatus = "PAID" | "SHIPPED" | "DELIVERED" | "REFUNDED";
@@ -55,11 +55,6 @@ export const SALES_URL = "/api/orders/sales";
 export const CARD_NUMBER_PATTERN = /^[\d -]{13,23}$/;
 export const EXPIRY_PATTERN = /^(0[1-9]|1[0-2])\/\d{2}$/;
 export const CVC_PATTERN = /^\d{3,4}$/;
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 /** Message affiché pour chaque réponse d'erreur de l'API des commandes. */
 export function purchaseErrorMessage(status: number): string {

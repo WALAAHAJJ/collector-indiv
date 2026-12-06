@@ -22,11 +22,11 @@ import MyOrders from "./MyOrders";
 import { getToken, subscribe, userFromToken } from "./auth";
 import NotificationBell from "./NotificationBell";
 import { login, logout, register } from "./identity";
-import { catalogUrl } from "./api";
+import { fetchCatalog } from "./listingsApi";
 import InfoPage from "./InfoPage";
 import SiteFooter from "./SiteFooter";
 import ListingPage from "./ListingPage";
-import { toCatalogListing, type ApiListing, type CatalogListing, type Listing } from "./listing";
+import { toCatalogListing, type CatalogListing, type Listing } from "./listing";
 import { formatEuros } from "./money";
 import { LANGUAGES, setLanguage, useLanguage } from "./i18n";
 import { conditionText } from "./listing";
@@ -143,16 +143,7 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
-    const url = catalogUrl(category === "Tout" ? "" : category, search.trim());
-
-    fetch(url)
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error("catalogue");
-        }
-
-        return (await response.json()) as ApiListing[];
-      })
+    fetchCatalog(category === "Tout" ? "" : category, search.trim())
       .then((data) => {
         if (cancelled) return;
 

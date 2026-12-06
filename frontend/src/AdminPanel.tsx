@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
-import { adminCollectibleUrl, adminListUrl, type AdminStatus } from "./api";
-import { getToken } from "./auth";
+import {
+  approveListing,
+  deleteAnyListing,
+  fetchAdminListings,
+  rejectListing,
+} from "./adminApi";
+import type { AdminStatus } from "./api";
 import AdminCategories from "./AdminCategories";
 import AdminOrders from "./AdminOrders";
 import { visualForLabel, type Category } from "./categories";
@@ -46,11 +51,6 @@ function formatEuros(value: number): string {
   return `${Number(value).toFixed(2).replace(".", ",")} €`;
 }
 
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 export default function AdminPanel({
   categories,
   onCategoriesChange,
@@ -69,23 +69,7 @@ export default function AdminPanel({
   const [reason, setReason] = useState("");
 
   const loadListings = useCallback(async (): Promise<AdminListing[]> => {
-    const response = await fetch(adminListUrl(status), {
-      headers: authHeaders(),
-    });
-
-    if (response.status === 401) {
-      throw new Error(tr("errSession"));
-    }
-
-    if (response.status === 403) {
-      throw new Error(tr("errAdminOnly"));
-    }
-
-    if (!response.ok) {
-      throw new Error(tr("errAdminLoad"));
-    }
-
-    return (await response.json()) as AdminListing[];
+    return fetchAdminListings<AdminListing>(status);
   }, [status]);
 
   useEffect(() => {
@@ -130,19 +114,11 @@ export default function AdminPanel({
   }
 
   async function applyAction(
-    request: () => Promise<Response>,
+    request: () => Promise<void>,
     success: string,
   ) {
     try {
-      const response = await request();
-
-      if (response.status === 401) {
-        throw new Error(tr("errSession"));
-      }
-
-      if (!response.ok) {
-        throw new Error(tr("errActionFailed"));
-      }
+      await request();
 
       setListings(await loadListings());
       setRejectingId(null);
@@ -161,11 +137,7 @@ export default function AdminPanel({
 
   function approve(listing: AdminListing) {
     return applyAction(
-      () =>
-        fetch(adminCollectibleUrl(listing.id, "approve"), {
-          method: "POST",
-          headers: authHeaders(),
-        }),
+      () => approveListing(listing.id),
       t("okApproved"),
     );
   }
@@ -179,12 +151,7 @@ export default function AdminPanel({
     }
 
     return applyAction(
-      () =>
-        fetch(adminCollectibleUrl(listing.id, "reject"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...authHeaders() },
-          body: JSON.stringify({ reason: reason.trim() }),
-        }),
+      () => rejectListing(listing.id, reason.trim()),
       t("okRejected"),
     );
   }
@@ -195,11 +162,7 @@ export default function AdminPanel({
     }
 
     return applyAction(
-      () =>
-        fetch(adminCollectibleUrl(listing.id), {
-          method: "DELETE",
-          headers: authHeaders(),
-        }),
+      () => deleteAnyListing(listing.id),
       t("listingDeleted"),
     );
   }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import "./styles/listing-page.css";
 import "./styles/seller-page.css";
-import { catalogUrl } from "./api";
 import { visualForLabel, type Category } from "./categories";
 import { localeOf, useLanguage } from "./i18n";
-import { sellerLabel, toCatalogListing, type ApiListing, type Listing } from "./listing";
+import { sellerLabel, toCatalogListing, type Listing } from "./listing";
+import { fetchCatalog } from "./listingsApi";
 import { formatEuros } from "./money";
 import ObjectArt from "./ObjectArt";
 import { listingHref } from "./route";
@@ -27,12 +27,7 @@ export default function SellerPage({ id, categories }: SellerPageProps) {
   useEffect(() => {
     let cancelled = false;
 
-    fetch(catalogUrl("", ""))
-      .then(async (response) => {
-        if (!response.ok) throw new Error("indisponible");
-
-        return (await response.json()) as ApiListing[];
-      })
+    fetchCatalog("", "")
       .then((data) => {
         if (cancelled) return;
 

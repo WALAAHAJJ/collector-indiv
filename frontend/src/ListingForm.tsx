@@ -1,8 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { collectibleUrl } from "./api";
-import { getToken } from "./auth";
 import type { Category } from "./categories";
 import { useLanguage } from "./i18n";
+import { submitListing } from "./listingsApi";
 import Modal from "./Modal";
 import { uploadPhoto } from "./photoApi";
 import { PHOTO_TYPES, photoProblem, shrinkPhoto } from "./photoFile";
@@ -12,12 +11,6 @@ type ListingFormProps = {
   categories: Category[];
   onClose: () => void;
   onSubmitted: (message?: string) => void;
-};
-
-type CreatedListing = {
-  id: string;
-  status: "PENDING_REVIEW" | "APPROVED" | "REJECTED";
-  moderationReason: string | null;
 };
 
 export default function ListingForm({
@@ -71,30 +64,18 @@ export default function ListingForm({
     setLoading(true);
 
     try {
-      const token = getToken();
-
-      const response = await fetch(refusedId ? collectibleUrl(refusedId) : "/api/collectibles", {
-        method: refusedId ? "PUT" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          ...(refusedId ? {} : { ownerId }),
+      const created = await submitListing(
+        {
           name: title,
           category,
           description,
           price: Number(price),
           shippingCost: Number(shippingCost),
           condition: condition.toUpperCase(),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(t("errListingSend"));
-      }
-
-      const created = (await response.json()) as CreatedListing;
+        },
+        ownerId,
+        refusedId,
+      );
 
       if (created.status === "REJECTED") {
         setRefusedId(created.id);

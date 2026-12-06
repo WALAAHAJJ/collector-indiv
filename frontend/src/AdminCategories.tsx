@@ -1,12 +1,11 @@
 import { useState, type SyntheticEvent } from "react";
-import { adminCategoryUrl } from "./api";
-import { getToken } from "./auth";
 import {
   ART_OPTIONS,
   visualForArt,
   type Category,
   type CategoryArtName,
 } from "./categories";
+import { createCategory, deleteCategory } from "./categoriesApi";
 import { tr, useLanguage } from "./i18n";
 import ObjectArt from "./ObjectArt";
 
@@ -16,23 +15,6 @@ type AdminCategoriesProps = Readonly<{
 }>;
 
 const MAX_NAME_LENGTH = 60;
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-function failureMessage(status: number, action: "create" | "delete"): string {
-  if (status === 401) return tr("errSession");
-  if (status === 403) return tr("errAdminOnly");
-  if (status === 409) {
-    return action === "create"
-      ? tr("errCatExists")
-      : tr("errCatInUse");
-  }
-
-  return tr("errActionFailed");
-}
 
 export default function AdminCategories({
   categories,
@@ -45,16 +27,11 @@ export default function AdminCategories({
   const [error, setError] = useState("");
 
   async function send(
-    request: () => Promise<Response>,
-    action: "create" | "delete",
+    request: () => Promise<void>,
     success: string,
   ): Promise<boolean> {
     try {
-      const response = await request();
-
-      if (!response.ok) {
-        throw new Error(failureMessage(response.status, action));
-      }
+      await request();
 
       await onChange();
       setError("");
@@ -85,13 +62,7 @@ export default function AdminCategories({
     }
 
     const created = await send(
-      () =>
-        fetch(adminCategoryUrl(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...authHeaders() },
-          body: JSON.stringify({ name: trimmed, art }),
-        }),
-      "create",
+      () => createCategory(trimmed, art),
       t("catCreated", { name: trimmed }),
     );
 
@@ -107,12 +78,7 @@ export default function AdminCategories({
     }
 
     await send(
-      () =>
-        fetch(adminCategoryUrl(category.id), {
-          method: "DELETE",
-          headers: authHeaders(),
-        }),
-      "delete",
+      () => deleteCategory(category.id),
       t("catDeleted", { name: category.name }),
     );
   }

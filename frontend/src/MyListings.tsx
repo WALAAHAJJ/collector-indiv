@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { getToken } from "./auth";
-import { collectibleUrl, myCollectiblesUrl } from "./api";
 import { visualForLabel, type Category } from "./categories";
 import { tr, useLanguage } from "./i18n";
 import { statusKeys, type ListingStatus } from "./listingStatus";
 import ListingPhoto from "./ListingPhoto";
+import { deleteListing as deleteListingRequest, fetchMyListings as fetchMyListingsRequest, updateListing } from "./listingsApi";
 import ObjectArt from "./ObjectArt";
 import { removePhoto, uploadPhoto } from "./photoApi";
 import { PHOTO_TYPES, photoProblem, shrinkPhoto } from "./photoFile";
@@ -51,11 +50,6 @@ function formatEuros(value: number): string {
   return `${Number(value).toFixed(2).replace(".", ",")} €`;
 }
 
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 export default function MyListings({
   ownerId,
   categories,
@@ -74,15 +68,7 @@ export default function MyListings({
   const photoRequest = useRef(0);
 
   const fetchMyListings = useCallback(async (): Promise<Listing[]> => {
-    const response = await fetch(myCollectiblesUrl(ownerId), {
-      headers: authHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error(tr("errLoadListings"));
-    }
-
-    return (await response.json()) as Listing[];
+    return fetchMyListingsRequest<Listing>(ownerId);
   }, [ownerId]);
 
   useEffect(() => {
@@ -168,22 +154,14 @@ export default function MyListings({
     if (editingId === null) return;
 
     try {
-      const response = await fetch(collectibleUrl(editingId), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({
-          name: editForm.name,
-          category: editForm.category,
-          description: editForm.description,
-          price: Number(editForm.price),
-          shippingCost: Number(editForm.shippingCost),
-          condition: editForm.condition.toUpperCase(),
-        }),
+      await updateListing(editingId, {
+        name: editForm.name,
+        category: editForm.category,
+        description: editForm.description,
+        price: Number(editForm.price),
+        shippingCost: Number(editForm.shippingCost),
+        condition: editForm.condition.toUpperCase(),
       });
-
-      if (!response.ok) {
-        throw new Error(t("errEditFailed"));
-      }
 
       let photoFailure = "";
 
@@ -222,14 +200,7 @@ export default function MyListings({
     if (!window.confirm(t("confirmDelete", { name: listing.name }))) return;
 
     try {
-      const response = await fetch(collectibleUrl(listing.id), {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error(t("errDelete"));
-      }
+      await deleteListingRequest(listing.id);
 
       setListings((current) =>
         current.filter((item) => item.id !== listing.id),

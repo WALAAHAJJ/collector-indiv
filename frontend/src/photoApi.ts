@@ -1,11 +1,6 @@
 import { photoUrl } from "./api";
-import { getToken } from "./auth";
+import { authHeaders } from "./http";
 import { tr } from "./i18n";
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 function failure(status: number, fallback: string): Error {
   if (status === 401) return new Error(tr("errSession"));
@@ -43,4 +38,13 @@ export async function removePhoto(listingId: string): Promise<void> {
   if (!response.ok) {
     throw failure(response.status, tr("errPhotoDelete"));
   }
+}
+
+/** Contenu de la photo d'une annonce ; `null` si elle n'en a pas. */
+export async function fetchPhoto(listingId: string): Promise<Blob | null> {
+  const response = await fetch(photoUrl(listingId), {
+    headers: authHeaders(),
+  });
+
+  return response.ok ? await response.blob() : null;
 }

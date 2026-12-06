@@ -1,4 +1,4 @@
-import { getToken } from "./auth";
+import { authHeaders } from "./http";
 import { tr } from "./i18n";
 
 const UUID_PATTERN =
@@ -24,11 +24,6 @@ export function markReadUrl(id: string): string {
   }
 
   return `${NOTIFICATIONS_URL}/${encodeURIComponent(id)}/read`;
-}
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function request(url: string, method = "GET"): Promise<Response> {
