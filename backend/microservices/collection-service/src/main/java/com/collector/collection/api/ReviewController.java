@@ -3,6 +3,7 @@ package com.collector.collection.api;
 import com.collector.collection.api.dto.CreateReviewRequest;
 import com.collector.collection.api.dto.ReviewResponse;
 import com.collector.collection.api.dto.SellerReviewsResponse;
+import com.collector.collection.error.InvalidTokenException;
 import com.collector.collection.service.ReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -55,7 +55,7 @@ public class ReviewController {
         try {
             return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton invalide");
+            throw new InvalidTokenException("Jeton invalide");
         }
     }
 }

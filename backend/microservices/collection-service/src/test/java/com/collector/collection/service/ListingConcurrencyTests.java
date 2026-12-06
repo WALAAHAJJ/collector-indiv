@@ -7,6 +7,8 @@ import com.collector.collection.domain.CategoryArt;
 import com.collector.collection.domain.Collectible;
 import com.collector.collection.domain.ItemCondition;
 import com.collector.collection.domain.ListingStatus;
+import com.collector.collection.error.BusinessException;
+import com.collector.collection.error.ConflictException;
 import com.collector.collection.repository.CategoryRepository;
 import com.collector.collection.repository.CollectibleRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -15,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -98,8 +99,7 @@ class ListingConcurrencyTests {
 
         // Elle reprend ensuite sur une annonce vendue : refus propre, rien n'est écrasé.
         ExecutionException refused = assertThrows(ExecutionException.class, () -> edit.get(5, TimeUnit.SECONDS));
-        ResponseStatusException cause = assertInstanceOf(ResponseStatusException.class, refused.getCause());
-        assertEquals(409, cause.getStatusCode().value());
+        assertInstanceOf(ConflictException.class, refused.getCause());
         assertEquals(ListingStatus.SOLD, repository.findById(id).orElseThrow().getStatus());
     }
 
@@ -118,7 +118,7 @@ class ListingConcurrencyTests {
                 try {
                     collectibles.update(id, seller, editRequest());
                     return true;
-                } catch (ResponseStatusException refused) {
+                } catch (BusinessException refused) {
                     return false;
                 }
             });

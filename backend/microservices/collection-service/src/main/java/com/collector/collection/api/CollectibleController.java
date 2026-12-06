@@ -4,6 +4,8 @@ import com.collector.collection.api.dto.CollectibleResponse;
 import com.collector.collection.api.dto.CreateCollectibleRequest;
 import com.collector.collection.api.dto.UpdateCollectibleRequest;
 import com.collector.collection.domain.ListingPhoto;
+import com.collector.collection.error.ForbiddenException;
+import com.collector.collection.error.InvalidTokenException;
 import com.collector.collection.service.CollectibleService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -24,7 +26,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -71,7 +72,7 @@ public class CollectibleController {
         UUID currentUserId = currentUserId(jwt);
 
         if (!currentUserId.equals(ownerId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
+            throw new ForbiddenException("Accès refusé");
         }
 
         return service.findByOwnerId(currentUserId);
@@ -156,7 +157,7 @@ public class CollectibleController {
         try {
             return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton invalide");
+            throw new InvalidTokenException("Jeton invalide");
         }
     }
 }

@@ -3,11 +3,13 @@ package com.collector.collection.service;
 import com.collector.collection.api.dto.CategoryResponse;
 import com.collector.collection.api.dto.CreateCategoryRequest;
 import com.collector.collection.domain.Category;
+import com.collector.collection.error.ConflictException;
+import com.collector.collection.error.InvalidRequestException;
+import com.collector.collection.error.NotFoundException;
 import com.collector.collection.repository.CategoryRepository;
 import com.collector.collection.repository.CollectibleRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +25,7 @@ public class CategoryService {
         this.collectibles = collectibles;
     }
 
+    @Transactional(readOnly = true)
     public List<CategoryResponse> findAll() {
         return categories.findAllByOrderByNameAsc()
                 .stream()
@@ -30,39 +33,40 @@ public class CategoryService {
                 .toList();
     }
 
+    @Transactional
     public CategoryResponse create(CreateCategoryRequest request) {
         String name = request.name().trim();
 
         if (name.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le nom est obligatoire");
+            throw new InvalidRequestException("Le nom est obligatoire");
         }
 
         if (categories.existsByNameIgnoreCase(name)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette catégorie existe déjà");
+            throw new ConflictException("Cette catégorie existe déjà");
         }
 
         return toResponse(categories.save(new Category(name, request.art())));
     }
 
+    @Transactional
     public void delete(UUID id) {
         Category category = categories.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Catégorie introuvable"));
+                .orElseThrow(() -> new NotFoundException("Catégorie introuvable"));
 
         long used = collectibles.countByCategoryIgnoreCase(category.getName());
 
         if (used > 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Cette catégorie est utilisée par " + used + " annonce(s)");
+            throw new ConflictException("Cette catégorie est utilisée par " + used + " annonce(s)");
         }
 
         categories.delete(category);
     }
 
     /** Renvoie la catégorie portant ce nom, sans tenir compte de la casse, ou refuse la demande. */
+    @Transactional(readOnly = true)
     public Category requireByName(String name) {
         return categories.findByNameIgnoreCase(name.trim())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Catégorie inconnue"));
+                .orElseThrow(() -> new InvalidRequestException("Catégorie inconnue"));
     }
 
     private CategoryResponse toResponse(Category category) {

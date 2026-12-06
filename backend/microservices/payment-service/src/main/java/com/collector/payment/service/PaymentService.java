@@ -5,11 +5,11 @@ import com.collector.payment.card.CardDetails;
 import com.collector.payment.card.CardValidator;
 import com.collector.payment.domain.Payment;
 import com.collector.payment.domain.PaymentStatus;
+import com.collector.payment.error.ConflictException;
+import com.collector.payment.error.NotFoundException;
 import com.collector.payment.repository.PaymentRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -62,7 +62,7 @@ public class PaymentService {
      */
     private Payment replay(Payment previous, UUID userId, BigDecimal amount) {
         if (!previous.getUserId().equals(userId) || previous.getAmount().compareTo(amount) != 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette clé d'idempotence a déjà servi pour une autre demande.");
+            throw new ConflictException("Cette clé d'idempotence a déjà servi pour une autre demande.");
         }
         if (previous.getStatus() == PaymentStatus.DECLINED) {
             throw new CardDeclinedException(previous.getDeclineReason());
@@ -89,7 +89,7 @@ public class PaymentService {
         try {
             payment.refund(Instant.now(clock));
         } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+            throw new ConflictException(exception.getMessage());
         }
 
         return repository.save(payment);
@@ -97,6 +97,6 @@ public class PaymentService {
 
     private Payment find(UUID paymentId) {
         return repository.findById(paymentId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paiement introuvable."));
+                .orElseThrow(() -> new NotFoundException("Paiement introuvable."));
     }
 }

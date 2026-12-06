@@ -52,3 +52,14 @@ Cartes de test : `4242 4242 4242 4242` est acceptée, `4000 0000 0000 0002` est 
 | `GET /api/notifications/unread-count` | jeton | Nombre de notifications non lues |
 | `POST /api/notifications/{id}/read` | jeton | Marquer une notification comme lue (404 si elle n'est pas la mienne) |
 | `POST /api/notifications/read-all` | jeton | Tout marquer comme lu |
+
+## Format des erreurs
+
+Quand une règle n'est pas respectée, chaque service répond avec le code HTTP adapté et un corps JSON identique :
+
+```json
+{ "status": 409, "error": "Conflict", "message": "Cette annonce est déjà vendue." }
+```
+
+Codes utilisés : 400 (demande incorrecte), 401 (jeton invalide), 402 (paiement refusé), 403 (droit insuffisant), 404 (introuvable), 409 (conflit avec l'état actuel), 413 (fichier trop gros) et 503 (service dont dépend l'opération indisponible). Le message est écrit pour l'utilisateur et ne contient aucun détail interne. Les erreurs de validation des champs et les refus de la sécurité (401, 403 sans jeton ou sans droit) gardent la réponse standard de Spring.
+

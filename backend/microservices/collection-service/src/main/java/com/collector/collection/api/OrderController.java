@@ -3,6 +3,7 @@ package com.collector.collection.api;
 import com.collector.collection.api.dto.OrderResponse;
 import com.collector.collection.api.dto.PurchaseRequest;
 import com.collector.collection.domain.PurchaseOrder;
+import com.collector.collection.error.InvalidTokenException;
 import com.collector.collection.receipt.ReceiptPdf;
 import com.collector.collection.service.OrderService;
 import jakarta.validation.Valid;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -81,7 +81,7 @@ public class OrderController {
         try {
             return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton invalide");
+            throw new InvalidTokenException("Jeton invalide");
         }
     }
 }

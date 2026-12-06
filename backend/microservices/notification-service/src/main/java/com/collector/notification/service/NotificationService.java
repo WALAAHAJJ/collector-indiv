@@ -2,12 +2,11 @@ package com.collector.notification.service;
 
 import com.collector.notification.domain.Notification;
 import com.collector.notification.domain.NotificationType;
+import com.collector.notification.error.NotFoundException;
 import com.collector.notification.repository.NotificationRepository;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -79,7 +78,7 @@ public class NotificationService {
     @Transactional
     public Notification markRead(UUID id, UUID userId) {
         Notification notification = repository.findByIdAndUserId(id, userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification introuvable"));
+                .orElseThrow(() -> new NotFoundException("Notification introuvable"));
         notification.markRead(now());
         return notification;
     }

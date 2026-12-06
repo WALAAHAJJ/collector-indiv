@@ -8,15 +8,17 @@ import com.collector.collection.domain.Collectible;
 import com.collector.collection.domain.ListingPhoto;
 import com.collector.collection.domain.ListingStatus;
 import com.collector.collection.domain.PhotoFormat;
+import com.collector.collection.error.ConflictException;
+import com.collector.collection.error.ForbiddenException;
+import com.collector.collection.error.InvalidRequestException;
+import com.collector.collection.error.NotFoundException;
+import com.collector.collection.error.PayloadTooLargeException;
 import com.collector.collection.events.ListingEventPublisher;
 import com.collector.collection.events.ListingStatusEvent;
 import com.collector.collection.repository.CollectibleRepository;
 import com.collector.collection.repository.ListingPhotoRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -190,14 +192,11 @@ public class CollectibleService {
         Collectible collectible = findOwnedEntity(id, currentUserId);
 
         if (data.length > PhotoFormat.MAX_BYTES) {
-            throw new ResponseStatusException(
-                    HttpStatusCode.valueOf(413), "La photo dépasse 1 Mo.");
+            throw new PayloadTooLargeException("La photo dépasse 1 Mo.");
         }
 
         String contentType = PhotoFormat.detect(data).orElseThrow(() ->
-                new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Format de photo non pris en charge : JPEG, PNG ou WebP."));
+                new InvalidRequestException("Format de photo non pris en charge : JPEG, PNG ou WebP."));
 
         photoRepository.save(new ListingPhoto(id, contentType, data));
         collectible.markPhoto(true);
@@ -307,7 +306,7 @@ public class CollectibleService {
         Collectible collectible = lockEntityById(id);
 
         if (!collectible.getOwnerId().equals(currentUserId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
+            throw new ForbiddenException("Accès refusé");
         }
 
         return requireNotSold(collectible);
@@ -319,7 +318,7 @@ public class CollectibleService {
      */
     private Collectible requireNotSold(Collectible collectible) {
         if (collectible.getStatus() == ListingStatus.SOLD) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce est vendue : elle n'est plus modifiable.");
+            throw new ConflictException("Cette annonce est vendue : elle n'est plus modifiable.");
         }
 
         return collectible;
@@ -337,8 +336,8 @@ public class CollectibleService {
         return repository.findById(id).orElseThrow(this::notFound);
     }
 
-    private ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Objet introuvable");
+    private NotFoundException notFound() {
+        return new NotFoundException("Objet introuvable");
     }
 
     private CollectibleResponse toResponse(Collectible collectible) {
