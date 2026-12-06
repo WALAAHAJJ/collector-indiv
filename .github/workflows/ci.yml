@@ -89,7 +89,7 @@ jobs:
         run: sed -i 's#^SF:src/#SF:frontend/src/#' frontend/coverage/lcov.info
 
       - name: Analyse SonarCloud
-        if: github.actor != 'dependabot[bot]'
+        # Les PR de Dependabot lisent les secrets « Dependabot » du dépôt : SONAR_TOKEN doit y exister aussi.
         uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
