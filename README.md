@@ -59,10 +59,16 @@ Le serveur Vite (`npm run dev`) est réservé au développement : il sert le cod
 - **Carte de test** : `4242 4242 4242 4242` est acceptée, `4000 0000 0000 0002` est refusée.
 - **Interfaces** : Keycloak sur `http://localhost:8180`, RabbitMQ sur `http://localhost:15672`.
 
+### Mettre en ligne
+
+Une installation prête pour un serveur (HTTPS automatique, une seule adresse publique) est dans [`deploy/`](deploy) ;
+le guide pas à pas est dans [docs/deploiement.md](docs/deploiement.md).
+
 ### Sur Kubernetes
 
 Les mêmes services sont décrits pour Kubernetes dans [`k8s/`](k8s/README.md) (déploiements, bases et RabbitMQ avec volumes,
-sondes de santé, mise à l'échelle) ; la CI valide ces fichiers à chaque push. Ne pas lancer Docker Compose et le
+sondes de santé, mise à l'échelle) ; la CI valide ces fichiers à chaque push. Le déploiement continu (Kyverno : images
+signées uniquement ; Argo CD : le cluster suit le dépôt ; tests de fumée) est décrit dans ce même guide. Ne pas lancer Docker Compose et le
 cluster en même temps : ils se partagent les mêmes ports locaux.
 
 ## Tests et qualité

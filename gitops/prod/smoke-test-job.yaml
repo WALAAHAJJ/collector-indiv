@@ -1,0 +1,42 @@
+# Tests de fumée lancés par Argo CD une fois la synchronisation terminée et les pods prêts (hook PostSync).
+# Si le Job échoue, Argo CD affiche la synchronisation en échec : la livraison n'est pas considérée comme saine.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: smoke-test
+  namespace: collector
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: smoke-test
+          image: curlimages/curl:8.11.1
+          command: ["sh", "/scripts/smoke-test.sh", "http://frontend:5173", "http://keycloak:8080"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      volumes:
+        - name: scripts
+          configMap:
+            name: smoke-test-script
+        - name: tmp
+          emptyDir: {}

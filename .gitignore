@@ -11,3 +11,6 @@ target/
 
 # Supervision Coroot (fichier téléchargé, voir docs/supervision.md)
 supervision/
+
+# Configuration Keycloak générée pour le déploiement (voir deploy/prepare.sh)
+deploy/realm-collector.json

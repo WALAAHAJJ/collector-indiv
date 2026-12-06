@@ -89,6 +89,10 @@ La CI compte sept jobs : frontend, collection-service avec Sonar, notification-s
 |---|---|---|---|
 | Trivy | 0.70.0 | Cherche des failles dans les dépendances, des secrets oubliés et des erreurs de configuration, puis dans les images finales. Fait échouer la CI (ou le CD, avant signature) sur une faille haute ou critique. | jobs « Scan de sécurité » et « Image Docker », CD |
 | Dependabot | service GitHub | Propose chaque semaine des mises à jour des dépendances Maven, npm, Docker et Actions. | `.github/dependabot.yml` |
+| Cosign (Sigstore) | v3 | Signe chaque image publiée par le CD sans clé à gérer (identité du workflow GitHub). | `cd.yml` |
+| Kyverno | politique `ClusterPolicy` | Dans le cluster, refuse toute image qui n'est pas signée par le workflow CD de ce dépôt. | `k8s/cluster/kyverno-verify-images.yaml` |
+| Argo CD | `Application` | Aligne le cluster sur le dépôt (manifestes + digests de la livraison), lance les tests de fumée après chaque synchronisation. | `k8s/cluster/argocd-application.yaml`, `gitops/prod/` |
+| Kustomize et kubeconform | 5.6.0 et 0.7.0 | Assemblent la version déployée et vérifient les manifestes (schémas Kubernetes, Kyverno, Argo CD). | job « Manifestes Kubernetes » |
 | Secrets GitHub | service GitHub | Garde le jeton Sonar hors du code. | réglages du dépôt |
 | Fichier `.env` non versionné | — | Garde les mots de passe hors du dépôt ; `.env.example` documente les variables. | racine du dépôt |
 

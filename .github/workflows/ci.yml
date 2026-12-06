@@ -179,6 +179,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Trivy - dépendances, secrets et configuration
+        # deploy/web.Dockerfile est écarté : Caddy doit tourner en root pour écouter les ports 80 et 443 (voir le fichier).
         run: |
           docker run --rm -v "$PWD:/src" aquasec/trivy:0.70.0 fs \
             --scanners vuln,secret,misconfig \
@@ -186,6 +187,7 @@ jobs:
             --ignore-unfixed \
             --exit-code 1 \
             --skip-dirs /src/k8s \
+            --skip-files /src/deploy/web.Dockerfile \
             /src
 
   # Les manifestes Kubernetes doivent être valides (schéma de l'API Kubernetes).
@@ -198,8 +200,30 @@ jobs:
 
       - name: Kubeconform
         run: |
+          # Les schémas Kubernetes, plus ceux de Kyverno et d'Argo CD (catalogue de CRD) pour k8s/cluster.
           docker run --rm -v "$PWD/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:v0.7.0 \
-            -strict -summary -ignore-filename-pattern 'kustomization.yaml' /k8s
+            -strict -summary -ignore-filename-pattern 'kustomization.yaml' \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /k8s
+
+      - name: Version déployée par Argo CD (kustomize + kubeconform)
+        run: |
+          curl -sSfL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.6.0/kustomize_v5.6.0_linux_amd64.tar.gz | tar xz
+          ./kustomize build gitops/prod > /tmp/prod.yaml
+          docker run --rm -v /tmp/prod.yaml:/prod.yaml:ro ghcr.io/yannh/kubeconform:v0.7.0 \
+            -strict -summary /prod.yaml
+          rm -f kustomize
+
+      - name: Script des tests de fumée
+        run: sh -n gitops/prod/smoke-test.sh && sh -n scripts/update-digests.sh
+
+      - name: Kit de déploiement serveur (Caddyfile et Compose)
+        run: |
+          docker run --rm -e DOMAIN=example.com -e ACME_EMAIL=moi@example.com -v "$PWD/deploy:/etc/caddy:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+          printf 'DOMAIN=example.com\nACME_EMAIL=moi@example.com\nPOSTGRES_DB=collector_collection\nPOSTGRES_USER=collector\nPOSTGRES_PASSWORD=x\nRABBITMQ_PASSWORD=x\nKEYCLOAK_ADMIN_PASSWORD=x\nADMIN_USERNAME=admin\nADMIN_EMAIL=admin@example.com\nADMIN_PASSWORD=x\nPAYMENT_CLIENT_SECRET=x\n' > /tmp/deploy.env
+          docker compose --env-file /tmp/deploy.env -f deploy/compose.yaml config -q
 
       - name: Caddyfile de la gateway
         run: |
