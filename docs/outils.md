@@ -65,7 +65,7 @@ Ce document liste tous les outils, langages et services utilisés dans Collector
 | actions/checkout, setup-java, setup-node, upload-artifact | v7, v6, v7, v7 | Étapes standard : récupérer le code, installer Java et Node, conserver les rapports. | `ci.yml` |
 | SonarSource/sonarqube-scan-action | 8.4.1 | Envoie l'analyse à SonarCloud depuis la CI. | `ci.yml` |
 
-L'étape Sonar est sautée pour les PR de Dependabot, qui n'ont pas accès aux secrets du dépôt (`if: github.actor != 'dependabot[bot]'`).
+Les PR de Dependabot n'ont pas accès aux secrets Actions du dépôt : le jeton Sonar est donc aussi enregistré comme secret « Dependabot » (réglages du dépôt), ce qui permet à leur analyse Sonar de tourner et au Quality Gate, check obligatoire, de les valider comme les autres PR.
 
 La CI compte sept jobs : frontend, collection-service avec Sonar, notification-service, payment-service, scan de sécurité, validation Kubernetes et construction des quatre images Docker.
 
