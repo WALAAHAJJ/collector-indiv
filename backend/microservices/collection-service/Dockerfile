@@ -6,7 +6,8 @@ COPY mvnw pom.xml ./
 RUN chmod +x mvnw
 
 COPY src/ src/
-RUN ./mvnw -B package
+# Les tests sont déjà joués par la CI (jobs « Tests ») : on ne les rejoue pas à la construction de l image.
+RUN ./mvnw -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

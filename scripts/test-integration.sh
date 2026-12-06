@@ -121,11 +121,12 @@ step "3. Contrôle d'accès"
 check "sans jeton, l'achat est refusé" "401" "$(http POST "$API/api/orders" "" '{}')"
 check "un utilisateur ordinaire n'accède pas à l'administration" "403" "$(http GET "$API/api/admin/orders" "$BUYER_TOKEN")"
 check "le catalogue est public" "200" "$(http GET "$API/api/collectibles/catalog" "")"
-check "le service de paiement n'a aucun port publié sur la machine" "true" \
-  "$([ -z "$(docker compose port payment-service 8080 2>/dev/null)" ] && echo true || echo false)"
+PAYMENT_CONTAINER="$(docker compose ps -q payment-service)"
+check "le service de paiement n'a aucun port publié sur la machine" "0" \
+  "$(docker inspect "$PAYMENT_CONTAINER" | jq '[.[0].NetworkSettings.Ports[] | select(. != null)] | length')"
 
 # Même depuis le réseau interne, le jeton d'un utilisateur ne donne pas accès au paiement (seul le compte de service du site).
-PAYMENT_NETWORK="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$(docker compose ps -q payment-service)")"
+PAYMENT_NETWORK="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$PAYMENT_CONTAINER")"
 check "un jeton d'utilisateur est refusé par le service de paiement, même depuis le réseau interne" "401" \
   "$(docker run --rm --network "$PAYMENT_NETWORK" curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}' \
       -X POST http://payment-service:8080/api/payments -H "Authorization: Bearer $BUYER_TOKEN" \
@@ -176,8 +177,11 @@ check "l'achat avec une carte valide est accepté" "201" "$(http POST "$API/api/
 ORDER_ID="$(body | jq -r .id)"
 check "la commande est payée" "PAID" "$(body | jq -r .status)"
 check "seuls les quatre derniers chiffres de la carte sont conservés" "4242" "$(body | jq -r .cardLast4)"
-check "le montant payé = prix + livraison + commission" "true" \
-  "$(body | jq -r '(.buyerTotal == (.itemPrice + .shippingCost + .commission))')"
+# La commission se prélève sur le vendeur : l'acheteur paie prix + livraison, le vendeur reçoit prix - commission + livraison.
+check "l'acheteur paie le prix plus la livraison" "true" \
+  "$(body | jq -r '(.buyerTotal == (.itemPrice + .shippingCost))')"
+check "le vendeur reçoit le prix moins la commission, plus la livraison" "true" \
+  "$(body | jq -r '(.sellerNet == (.itemPrice - .commission + .shippingCost))')"
 
 check "un second achat de la même annonce donne 409" "409" "$(http POST "$API/api/orders" "$BUYER_TOKEN" "$(purchase "$LISTING_ID" 4242424242424242)")"
 check "un seul paiement réussi en base (pas de double débit)" "1" \
