@@ -45,14 +45,11 @@ jobs:
           retention-days: 14
 
   collection-service:
-    name: Tests et SonarCloud (collection-service)
-    needs: frontend
+    name: Tests (collection-service)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-java@v6
         with:
@@ -64,49 +61,6 @@ jobs:
         working-directory: backend/microservices/collection-service
         run: ./mvnw -B verify
 
-      # Sonar analyse les trois services : leurs rapports de couverture et leurs classes doivent exister ici.
-      - name: Tests et rapport JaCoCo (notification-service)
-        working-directory: backend/microservices/notification-service
-        run: ./mvnw -B verify
-
-      - name: Tests et rapport JaCoCo (payment-service)
-        working-directory: backend/microservices/payment-service
-        run: ./mvnw -B verify
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Tests du frontend avec couverture
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run test:coverage
-
-      - name: Adapter les chemins du rapport de couverture pour Sonar
-        run: sed -i 's#^SF:src/#SF:frontend/src/#' frontend/coverage/lcov.info
-
-      - name: Analyse SonarCloud
-        # Les PR de Dependabot lisent les secrets « Dependabot » du dépôt : SONAR_TOKEN doit y exister aussi.
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.organization=walaahajj
-            -Dsonar.projectKey=WALAAHAJJ_collector-indiv
-            -Dsonar.sources=frontend/src,backend/microservices/collection-service/src/main/java,backend/microservices/notification-service/src/main/java,backend/microservices/payment-service/src/main/java
-            -Dsonar.tests=backend/microservices/collection-service/src/test/java,backend/microservices/notification-service/src/test/java,backend/microservices/payment-service/src/test/java,frontend/tests
-            -Dsonar.java.binaries=backend/microservices/collection-service/target/classes,backend/microservices/notification-service/target/classes,backend/microservices/payment-service/target/classes
-            -Dsonar.coverage.jacoco.xmlReportPaths=backend/microservices/collection-service/target/site/jacoco/jacoco.xml,backend/microservices/notification-service/target/site/jacoco/jacoco.xml,backend/microservices/payment-service/target/site/jacoco/jacoco.xml
-            -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
-            -Dsonar.coverage.exclusions=frontend/src/main.tsx
-            -Dsonar.cpd.exclusions=frontend/src/i18n.ts,frontend/src/infoPages.ts,frontend/src/infoPagesEn.ts
-            -Dsonar.qualitygate.wait=true
-            -Dsonar.qualitygate.timeout=300
-
       - name: Publier le rapport JaCoCo
         if: always()
         uses: actions/upload-artifact@v7
@@ -116,9 +70,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Classes et couverture du service, reprises par le job d'analyse SonarCloud.
+      - name: Garder les classes et la couverture pour Sonar
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-collection-service
+          path: |
+            backend/microservices/collection-service/target/classes/
+            backend/microservices/collection-service/target/site/jacoco/jacoco.xml
+          retention-days: 1
+
   notification-service:
     name: Tests (notification-service)
-    needs: collection-service
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -143,9 +106,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Classes et couverture du service, reprises par le job d'analyse SonarCloud.
+      - name: Garder les classes et la couverture pour Sonar
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-notification-service
+          path: |
+            backend/microservices/notification-service/target/classes/
+            backend/microservices/notification-service/target/site/jacoco/jacoco.xml
+          retention-days: 1
+
   payment-service:
     name: Tests (payment-service)
-    needs: notification-service
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -170,9 +142,71 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Classes et couverture du service, reprises par le job d'analyse SonarCloud.
+      - name: Garder les classes et la couverture pour Sonar
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-payment-service
+          path: |
+            backend/microservices/payment-service/target/classes/
+            backend/microservices/payment-service/target/site/jacoco/jacoco.xml
+          retention-days: 1
+
+  sonarcloud:
+    name: Analyse SonarCloud
+    needs: [frontend, collection-service, notification-service, payment-service]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Les tests sont faits une seule fois, dans leurs jobs : ce job reprend leurs résultats et lance l'analyse.
+      - uses: actions/download-artifact@v8
+        with:
+          name: rapport-couverture-frontend
+          path: frontend/coverage
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonar-collection-service
+          path: backend/microservices/collection-service/target
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonar-notification-service
+          path: backend/microservices/notification-service/target
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonar-payment-service
+          path: backend/microservices/payment-service/target
+
+      - name: Adapter les chemins du rapport de couverture pour Sonar
+        run: sed -i 's#^SF:src/#SF:frontend/src/#' frontend/coverage/lcov.info
+
+      - name: Analyse SonarCloud
+        # Les PR de Dependabot lisent les secrets « Dependabot » du dépôt : SONAR_TOKEN doit y exister aussi.
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=walaahajj
+            -Dsonar.projectKey=WALAAHAJJ_collector-indiv
+            -Dsonar.sources=frontend/src,backend/microservices/collection-service/src/main/java,backend/microservices/notification-service/src/main/java,backend/microservices/payment-service/src/main/java
+            -Dsonar.tests=backend/microservices/collection-service/src/test/java,backend/microservices/notification-service/src/test/java,backend/microservices/payment-service/src/test/java,frontend/tests
+            -Dsonar.java.binaries=backend/microservices/collection-service/target/classes,backend/microservices/notification-service/target/classes,backend/microservices/payment-service/target/classes
+            -Dsonar.coverage.jacoco.xmlReportPaths=backend/microservices/collection-service/target/site/jacoco/jacoco.xml,backend/microservices/notification-service/target/site/jacoco/jacoco.xml,backend/microservices/payment-service/target/site/jacoco/jacoco.xml
+            -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
+            -Dsonar.coverage.exclusions=frontend/src/main.tsx
+            -Dsonar.cpd.exclusions=frontend/src/i18n.ts,frontend/src/infoPages.ts,frontend/src/infoPagesEn.ts
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+
   security-scan:
     name: Scan de sécurité (Trivy)
-    needs: payment-service
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -273,7 +307,7 @@ jobs:
 
   docker:
     name: Image Docker (${{ matrix.image }})
-    needs: [security-scan, kubernetes]
+    needs: [frontend, collection-service, notification-service, payment-service, sonarcloud, security-scan, kubernetes]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
