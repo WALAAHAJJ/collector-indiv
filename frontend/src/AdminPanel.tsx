@@ -130,7 +130,7 @@ export default function AdminPanel({
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "L’action a échoué. Réessayez.",
+          : tr("errActionFailed"),
       );
     }
   }

@@ -111,7 +111,7 @@ export async function postReview(
       body: JSON.stringify({ rating, comment: comment.trim().slice(0, MAX_COMMENT_LENGTH) }),
     });
   } catch {
-    throw new Error("Impossible de contacter le serveur.");
+    throw new Error(tr("errServer"));
   }
 
   if (!response.ok) {

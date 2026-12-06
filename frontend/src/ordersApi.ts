@@ -86,7 +86,7 @@ export async function purchase(input: PurchaseInput): Promise<Order> {
       body: JSON.stringify(input),
     });
   } catch {
-    throw new Error("Impossible de contacter le serveur.");
+    throw new Error(tr("errServer"));
   }
 
   if (!response.ok) {
@@ -141,7 +141,7 @@ async function advanceOrder(orderId: string, action: "ship" | "deliver"): Promis
       headers: authHeaders(),
     });
   } catch {
-    throw new Error("Impossible de contacter le serveur.");
+    throw new Error(tr("errServer"));
   }
 
   if (!response.ok) {
@@ -164,7 +164,7 @@ export async function downloadReceipt(orderId: string): Promise<void> {
   try {
     response = await fetch(`${ORDERS_URL}/${encodeURIComponent(orderId)}/receipt`, { headers: authHeaders() });
   } catch {
-    throw new Error("Impossible de contacter le serveur.");
+    throw new Error(tr("errServer"));
   }
 
   if (!response.ok) {
@@ -216,7 +216,7 @@ export async function refundOrder(orderId: string): Promise<Order> {
       headers: authHeaders(),
     });
   } catch {
-    throw new Error("Impossible de contacter le serveur.");
+    throw new Error(tr("errServer"));
   }
 
   if (!response.ok) {
