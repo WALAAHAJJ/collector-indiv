@@ -64,6 +64,15 @@ jobs:
         working-directory: backend/microservices/collection-service
         run: ./mvnw -B verify
 
+      # Sonar analyse les trois services : leurs rapports de couverture et leurs classes doivent exister ici.
+      - name: Tests et rapport JaCoCo (notification-service)
+        working-directory: backend/microservices/notification-service
+        run: ./mvnw -B verify
+
+      - name: Tests et rapport JaCoCo (payment-service)
+        working-directory: backend/microservices/payment-service
+        run: ./mvnw -B verify
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -88,13 +97,15 @@ jobs:
           args: >
             -Dsonar.organization=walaahajj
             -Dsonar.projectKey=WALAAHAJJ_collector-indiv
-            -Dsonar.sources=frontend/src,backend/microservices/collection-service/src/main/java
-            -Dsonar.tests=backend/microservices/collection-service/src/test/java,frontend/tests
-            -Dsonar.java.binaries=backend/microservices/collection-service/target/classes
-            -Dsonar.coverage.jacoco.xmlReportPaths=backend/microservices/collection-service/target/site/jacoco/jacoco.xml
+            -Dsonar.sources=frontend/src,backend/microservices/collection-service/src/main/java,backend/microservices/notification-service/src/main/java,backend/microservices/payment-service/src/main/java
+            -Dsonar.tests=backend/microservices/collection-service/src/test/java,backend/microservices/notification-service/src/test/java,backend/microservices/payment-service/src/test/java,frontend/tests
+            -Dsonar.java.binaries=backend/microservices/collection-service/target/classes,backend/microservices/notification-service/target/classes,backend/microservices/payment-service/target/classes
+            -Dsonar.coverage.jacoco.xmlReportPaths=backend/microservices/collection-service/target/site/jacoco/jacoco.xml,backend/microservices/notification-service/target/site/jacoco/jacoco.xml,backend/microservices/payment-service/target/site/jacoco/jacoco.xml
             -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
             -Dsonar.coverage.exclusions=frontend/src/main.tsx
             -Dsonar.cpd.exclusions=frontend/src/i18n.ts,frontend/src/infoPages.ts,frontend/src/infoPagesEn.ts
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
 
       - name: Publier le rapport JaCoCo
         if: always()
