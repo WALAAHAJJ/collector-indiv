@@ -1,13 +1,12 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw
-
+COPY pom.xml ./
 COPY src/ src/
 # Les tests sont déjà joués par la CI (jobs « Tests ») : on ne les rejoue pas à la construction de l image.
-RUN ./mvnw -B -DskipTests package
+# L'image de base fournit déjà Maven : on ne passe pas par le wrapper, qui retélécharge Maven à chaque construction
+# (échecs ponctuels de téléchargement observés en CI).
+RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
