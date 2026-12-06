@@ -6,6 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.collector.collection.domain.PhotoFormat;
+import com.collector.collection.repository.CollectibleRepository;
 import com.collector.collection.repository.ListingPhotoRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,9 @@ class PhotoTests {
 
     @Autowired
     private ListingPhotoRepository photoRepository;
+
+    @Autowired
+    private CollectibleRepository collectibleRepository;
 
     @Test
     void ownerAddsAPhotoThatVisitorsCanSeeOnAnApprovedListing() throws Exception {
@@ -168,6 +172,28 @@ class PhotoTests {
 
         mockMvc.perform(get("/api/collectibles/{id}/photo", id))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void photoOfASoldListingStaysVisibleToVisitors() throws Exception {
+        String owner = UUID.randomUUID().toString();
+        String id = createListing(owner, LISTING);
+
+        mockMvc.perform(upload(id, "photo.png", PNG).with(user(owner))).andExpect(status().isOk());
+
+        var listing = collectibleRepository.findById(UUID.fromString(id)).orElseThrow();
+        listing.markSold();
+        collectibleRepository.save(listing);
+
+        // La fiche publique affiche « Vendue » : son image ne doit pas disparaître.
+        mockMvc.perform(get("/api/collectibles/catalog/{id}", id)).andExpect(status().isOk());
+
+        MvcResult photo = mockMvc.perform(get("/api/collectibles/{id}/photo", id))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andReturn();
+
+        assertArrayEquals(PNG, photo.getResponse().getContentAsByteArray());
     }
 
     @Test
