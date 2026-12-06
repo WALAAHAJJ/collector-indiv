@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { photoUrl } from "./api";
-import { getToken } from "./auth";
+import { fetchPhoto } from "./photoApi";
 
 type ListingPhotoProps = Readonly<{
   listingId: string;
@@ -28,16 +27,8 @@ export default function ListingPhoto({
   useEffect(() => {
     let cancelled = false;
     let objectUrl: string | null = null;
-    const token = getToken();
 
-    fetch(photoUrl(listingId), {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-
-        return await response.blob();
-      })
+    fetchPhoto(listingId)
       .then((blob) => {
         if (cancelled || !blob) return;
 

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import "./styles/listing-page.css";
-import { catalogUrl, publicListingUrl } from "./api";
 import { visualForLabel, type Category } from "./categories";
-import { conditionText, sellerLabel, toCatalogListing, type ApiListing, type Listing } from "./listing";
+import { conditionText, sellerLabel, toCatalogListing, type Listing } from "./listing";
+import { fetchCatalog, fetchPublicListing } from "./listingsApi";
 import { listingHref, sellerHref } from "./route";
 import { formatEuros } from "./money";
 import ObjectArt from "./ObjectArt";
@@ -37,18 +37,7 @@ export default function ListingPage({ id, categories, refreshKey, renderBuyActio
   useEffect(() => {
     let cancelled = false;
 
-    fetch(publicListingUrl(id))
-      .then(async (response) => {
-        if (response.status === 404) {
-          return null;
-        }
-
-        if (!response.ok) {
-          throw new Error("indisponible");
-        }
-
-        return (await response.json()) as ApiListing;
-      })
+    fetchPublicListing(id)
       .then((data) => {
         if (cancelled) return;
 
@@ -93,8 +82,7 @@ export default function ListingPage({ id, categories, refreshKey, renderBuyActio
 
     let cancelled = false;
 
-    fetch(catalogUrl(category, ""))
-      .then(async (response) => (response.ok ? ((await response.json()) as ApiListing[]) : []))
+    fetchCatalog(category, "")
       .then((data) => {
         if (cancelled) return;
 
