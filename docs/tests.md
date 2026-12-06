@@ -27,6 +27,8 @@ Les tests d'intégration utilisent une base H2 en mémoire, jamais les bases Pos
 
 Le workflow GitHub Actions se déclenche à chaque push, à chaque pull request (dont celles de Dependabot) et à la demande. Les jobs s'enchaînent : frontend (avec le test de bout en bout), tests et SonarCloud du service des annonces, tests du service de notifications, tests du service de paiement, scan Trivy, puis construction des quatre images Docker, chacune scannée par Trivy. Chaque job ne démarre que si le précédent est vert, et le CD ne publie les images qu'ensuite, sur `main` : il vérifie d'abord que la CI de ce commit exact est verte (y compris en lancement manuel), publie chaque image avec le SHA du commit pour seule étiquette, scanne l'image publiée (amd64 et arm64), la signe, puis réunit les quatre digests dans un manifeste de déploiement.
 
+Un job « Test d'intégration » démarre toute la pile avec `docker compose` (PostgreSQL et Flyway, Keycloak, RabbitMQ, les trois services) puis joue `scripts/test-integration.sh` : connexion de vrais comptes à Keycloak, mise en vente, modération, achat avec paiement, carte refusée (402), double achat (409), une seule notification de vente, un seul paiement en base, accès refusés (sans jeton, utilisateur ordinaire, jeton d'utilisateur auprès du service de paiement). Les secrets de ce job sont générés à la volée et jetés avec la pile. Il vérifie ce que les tests de chaque service ne peuvent pas voir : que les services fonctionnent ensemble.
+
 ```mermaid
 flowchart LR
     push(["push ou pull request"])
@@ -80,7 +82,7 @@ flowchart LR
 |---|---|---|
 | Charge et performance | Mesurer le temps de réponse du catalogue avec beaucoup d'annonces et d'utilisateurs | à faire |
 | De bout en bout dans un navigateur | Rejouer le parcours complet : inscription, dépôt, validation par l'administrateur, catalogue | à faire |
-| De contrat entre services | Garantir que les services comprennent toujours le jeton émis par Keycloak | à faire : démarrer Keycloak dans la CI |
+| De contrat entre services | Garantir que les services comprennent toujours le jeton émis par Keycloak | fait : le test d'intégration utilise un vrai Keycloak |
 | De résilience | Vérifier le comportement du site quand un service est arrêté | à faire |
 | D'accessibilité automatisés | Détecter les défauts de contraste et de navigation au clavier à chaque push | à faire |
 

@@ -207,6 +207,46 @@ jobs:
             caddy validate --config /etc/caddy/Caddyfile
 
   # Dernière étape : les images ne sont construites que si tout ce qui précède est vert.
+  # Parcours complet sur la vraie pile : PostgreSQL + Flyway, Keycloak, RabbitMQ et les trois services (Docker Compose).
+  integration:
+    name: Test d'intégration
+    needs: [kubernetes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configuration de l'environnement de test (valeurs jetables)
+        run: |
+          {
+            echo "POSTGRES_DB=collector_collection"
+            echo "POSTGRES_USER=collector"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "RABBITMQ_USER=collector"
+            echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16)"
+            echo "KEYCLOAK_ADMIN_USER=admin"
+            echo "KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "ADMIN_USERNAME=siteadmin"
+            echo "ADMIN_EMAIL=siteadmin@collector.local"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "PAYMENT_CLIENT_SECRET=$(openssl rand -hex 32)"
+            echo "DEMO_DATA=false"
+          } > .env
+
+      - name: Démarrer la pile
+        run: docker compose up -d --build
+
+      - name: Parcours complet
+        run: ./scripts/test-integration.sh
+
+      - name: Journaux des services (en cas d'échec)
+        if: failure()
+        run: docker compose logs --no-color --tail=150
+
+      - name: Arrêter la pile
+        if: always()
+        run: docker compose down -v
+
   docker:
     name: Image Docker (${{ matrix.image }})
     needs: [security-scan, kubernetes]
