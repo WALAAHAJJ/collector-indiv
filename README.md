@@ -32,7 +32,7 @@ Le détail de chaque fonctionnalité est dans [docs/fonctionnalites.md](docs/fon
 
 - **frontend** : React, TypeScript, Vite.
 - **gateway** : point d'entrée unique de l'API (Caddy, `gateway/Caddyfile`) : le site n'appelle que `http://localhost:8090`, qui envoie chaque requête au bon service. Chaque service vérifie lui-même le jeton.
-- **collection-service** : annonces, modération, commandes. Spring Boot 4.1, Java 21.
+- **collection-service** : annonces, modération, commandes. Spring Boot 4.1, Java 21. Ses événements partent par une boîte d'envoi en base (patron « outbox ») : écrits dans la même transaction que la vente, ils sont envoyés à RabbitMQ ensuite, et rien n'est perdu si RabbitMQ est arrêté un moment.
 - **notification-service** : notifications de chaque utilisateur, alimentées par les événements RabbitMQ.
 - **payment-service** : paiement par carte (contrôles, trace de chaque tentative, remboursement), joignable uniquement par collection-service (port non publié, jeton de service dédié).
 - **Keycloak** : comptes, connexion, rôles, jetons. Chaque service vérifie la signature du jeton.
@@ -45,7 +45,7 @@ Prérequis : Docker et Node.js (Java 21 seulement pour lancer les tests hors Doc
 
 ```bash
 cp .env.example .env            # puis adapter les valeurs
-docker compose up -d --build    # bases, RabbitMQ, Keycloak et les deux services
+docker compose up -d --build    # bases, RabbitMQ, Keycloak et les trois services
 cd frontend
 npm ci
 npm run dev                     # http://localhost:5173
@@ -80,7 +80,7 @@ cd backend/microservices/payment-service && ./mvnw -B verify
 cd frontend && npm run test:coverage && npm run lint && npm run build
 ```
 
-À chaque push, la CI (`.github/workflows/ci.yml`) enchaîne le lint, les tests avec couverture, l'analyse SonarCloud, un scan Trivy, puis la construction des quatre images Docker, scannées elles aussi par Trivy ; chaque étape ne démarre que si la précédente est verte. Pour un commit de `main` dont la CI est verte (vérifié aussi en lancement manuel), le CD (`.github/workflows/cd.yml`) publie les quatre images sur GitHub Container Registry (`ghcr.io/walaahajj/collector-indiv/<service>`, étiquette unique : le SHA du commit), les scanne telles que publiées, les signe, puis produit un manifeste des quatre digests : le déploiement se fait par digest (voir [k8s/README.md](k8s/README.md)). Dependabot propose chaque semaine les mises à jour. Stratégie complète : [docs/tests.md](docs/tests.md).
+À chaque push, la CI (`.github/workflows/ci.yml`) enchaîne le lint, les tests avec couverture, l'analyse SonarCloud des trois services et du site (le Quality Gate bloque la fusion), un scan Trivy, la validation des manifestes Kubernetes, un **test d'intégration** qui monte toute la pile avec Docker Compose et déroule un parcours réel (connexion, modération, achat par carte, double achat refusé, notifications, RabbitMQ arrêté puis relancé), puis la construction des quatre images Docker, scannées elles aussi par Trivy ; chaque étape ne démarre que si la précédente est verte. Pour un commit de `main` dont la CI est verte (vérifié aussi en lancement manuel), le CD (`.github/workflows/cd.yml`) publie les quatre images sur GitHub Container Registry (`ghcr.io/walaahajj/collector-indiv/<service>`, étiquette unique : le SHA du commit), les scanne telles que publiées, les signe, puis produit un manifeste des quatre digests : le déploiement se fait par digest (voir [k8s/README.md](k8s/README.md)). Sur Kubernetes, Kyverno refuse toute image qui n'est pas signée par ce workflow et Argo CD aligne le cluster sur le dépôt, avec des tests de fumée après chaque déploiement. Dependabot propose chaque semaine les mises à jour ; ses pull requests passent les mêmes contrôles que les autres. Stratégie complète : [docs/tests.md](docs/tests.md).
 
 ## Sécurité
 
@@ -89,7 +89,7 @@ cd frontend && npm run test:coverage && npm run lint && npm run build
 - Propriétaire contrôlé côté serveur sur toute écriture ; identifiants validés avant de construire une adresse d'API.
 - Déconnexion automatique après 15 minutes d'inactivité ; jetons gardés seulement cinq minutes si la page est rechargée.
 - Limitation de débit : 600 requêtes par minute et par client sur l'API des annonces (réponse 429), réglable avec `RATE_LIMIT_PER_MINUTE`.
-- Secrets hors du dépôt (`.env` non versionné), conteneurs sans privilèges.
+- Secrets hors du dépôt (`.env` non versionné, Gitleaks sur tout l'historique), conteneurs sans privilèges, images signées (Cosign) dont la signature est vérifiée par le cluster.
 
 Démarche complète (risques, détection, incidents) : [docs/securite.md](docs/securite.md).
 
@@ -101,6 +101,10 @@ backend/microservices/collection-service  annonces, modération, commandes
 backend/microservices/notification-service notifications
 backend/microservices/payment-service      paiements et remboursements
 keycloak/                                  configuration du realm (SSO)
+gateway/                                   passerelle Caddy de l'API
+k8s/  gitops/                              manifestes Kubernetes, politique Kyverno, Argo CD, tests de fumée
+deploy/                                    installation pour un serveur (HTTPS automatique)
+scripts/                                   test d'intégration, mise à jour des digests
 demos/messaging/                           comparaison RabbitMQ et Kafka
 docs/                                      documentation détaillée
 compose.yaml                               bases de données et services
@@ -114,6 +118,7 @@ compose.yaml                               bases de données et services
 - [Architecture](docs/architecture.md) : composants, flux, décisions et évolutions prévues.
 - [Référentiel des outils](docs/outils.md) : outils utilisés, rôle et emplacement.
 - [Stratégie de tests](docs/tests.md) : types de tests, place dans la CI/CD.
+- [Mise en ligne](docs/deploiement.md) : acheter un serveur et un domaine, installation et exploitation.
 - [Supervision](docs/supervision.md) : observation optionnelle des services avec Coroot.
 - [Comparaison des technologies](docs/comparaisons.md) : RabbitMQ contre Kafka.
 - [Politique de sécurité](docs/securite.md) et [signalement d'une vulnérabilité](SECURITY.md).

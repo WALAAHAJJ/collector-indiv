@@ -21,7 +21,7 @@ Ce document liste tous les outils, langages et services utilisés dans Collector
 |---|---|---|---|
 | Java (Temurin) | 21 | Langage des services. Version à support long, choisie pour la stabilité. | `backend/` |
 | Spring Boot | 4.1.2 | Framework des microservices : serveur web, injection de dépendances, configuration. | `backend/microservices/*/pom.xml` |
-| Spring Web MVC | via Spring Boot | Écrit les routes de l'API REST (`@RestController`). | contrôleurs des deux services |
+| Spring Web MVC | via Spring Boot | Écrit les routes de l'API REST (`@RestController`). | contrôleurs des trois services |
 | Maven et son wrapper `mvnw` | wrapper fourni | Compile, teste et empaquette. Le wrapper évite d'installer Maven. | `mvnw` dans chaque service |
 | React | 19.2 | Construit l'interface en composants. | `frontend/src` |
 | TypeScript | 6.0 | Ajoute des types à JavaScript pour repérer les erreurs avant l'exécution. | `frontend/` |
