@@ -6,11 +6,15 @@ import com.collector.collection.domain.Collectible;
 import com.collector.collection.domain.ListingStatus;
 import com.collector.collection.domain.OrderStatus;
 import com.collector.collection.domain.PurchaseOrder;
+import com.collector.collection.error.ConflictException;
+import com.collector.collection.error.ForbiddenException;
+import com.collector.collection.error.NotFoundException;
+import com.collector.collection.error.ServiceUnavailableException;
 import com.collector.collection.events.OrderStatusEvent;
 import com.collector.collection.events.SaleEvent;
 import com.collector.collection.payment.CardDetails;
-import com.collector.collection.payment.CommissionCalculator;
 import com.collector.collection.payment.CommissionCalculator.Breakdown;
+import com.collector.collection.payment.CommissionCalculator;
 import com.collector.collection.payment.PaymentDeclinedException;
 import com.collector.collection.payment.PaymentGateway;
 import com.collector.collection.payment.PaymentReceipt;
@@ -20,13 +24,10 @@ import com.collector.collection.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -68,7 +69,7 @@ public class OrderService {
                 .orElseThrow(this::notFound);
 
         if (listing.getStatus() == ListingStatus.SOLD) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce est déjà vendue.");
+            throw new ConflictException("Cette annonce est déjà vendue.");
         }
 
         // Une annonce non validée n'est pas publique : on ne révèle même pas qu'elle existe.
@@ -77,23 +78,20 @@ public class OrderService {
         }
 
         if (listing.getOwnerId().equals(buyerId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez pas acheter votre propre annonce.");
+            throw new ForbiddenException("Vous ne pouvez pas acheter votre propre annonce.");
         }
 
         Breakdown breakdown = commissionCalculator.compute(listing.getPrice(), listing.getShippingCost());
         CardDetails card = new CardDetails(
                 request.cardNumber(), request.cardHolder(), request.expiry(), request.cvc());
 
+        // Un paiement refusé (PaymentDeclinedException) remonte tel quel : ApiExceptionHandler le traduit en 402.
         PaymentReceipt receipt;
         try {
             receipt = paymentGateway.charge(buyerId, card, breakdown.buyerTotal(), UUID.randomUUID());
-        } catch (PaymentDeclinedException exception) {
-            // 402 Payment Required : le code HTTP prévu pour un paiement qui n'aboutit pas.
-            throw new ResponseStatusException(HttpStatusCode.valueOf(402), exception.getMessage());
         } catch (PaymentUnavailableException exception) {
             log.warn("Service de paiement indisponible : {}", exception.getMessage());
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Le paiement est momentanément indisponible, aucun montant n'a été débité. Réessayez dans un instant.");
+            throw new ServiceUnavailableException("Le paiement est momentanément indisponible, aucun montant n'a été débité. Réessayez dans un instant.");
         }
 
         // L'argent est parti : si la transaction n'aboutit pas, on rembourse.
@@ -146,11 +144,11 @@ public class OrderService {
         PurchaseOrder order = findForParticipant(userId, orderId);
 
         if (!order.getSellerId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul le vendeur peut expédier la commande.");
+            throw new ForbiddenException("Seul le vendeur peut expédier la commande.");
         }
 
         if (order.getStatus() != OrderStatus.PAID) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette commande n'est plus à expédier.");
+            throw new ConflictException("Cette commande n'est plus à expédier.");
         }
 
         order.markShipped();
@@ -166,11 +164,11 @@ public class OrderService {
         PurchaseOrder order = findForParticipant(userId, orderId);
 
         if (!order.getBuyerId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul l'acheteur peut confirmer la réception.");
+            throw new ForbiddenException("Seul l'acheteur peut confirmer la réception.");
         }
 
         if (order.getStatus() != OrderStatus.SHIPPED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette commande n'est pas en cours de livraison.");
+            throw new ConflictException("Cette commande n'est pas en cours de livraison.");
         }
 
         order.markDelivered();
@@ -209,12 +207,11 @@ public class OrderService {
         PurchaseOrder order = orderRepository.findById(orderId).orElseThrow(this::notFound);
 
         if (order.getStatus() == OrderStatus.REFUNDED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette commande est déjà remboursée.");
+            throw new ConflictException("Cette commande est déjà remboursée.");
         }
 
         if (order.getPaymentId() == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cette commande n'a pas de paiement à rembourser (commande antérieure au service de paiement).");
+            throw new ConflictException("Cette commande n'a pas de paiement à rembourser (commande antérieure au service de paiement).");
         }
 
         boolean notShippedYet = order.getStatus() == OrderStatus.PAID;
@@ -223,8 +220,7 @@ public class OrderService {
             paymentGateway.refund(order.getPaymentId());
         } catch (PaymentUnavailableException exception) {
             log.warn("Remboursement impossible pour la commande {} : {}", orderId, exception.getMessage());
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Le remboursement est momentanément indisponible. Réessayez dans un instant.");
+            throw new ServiceUnavailableException("Le remboursement est momentanément indisponible. Réessayez dans un instant.");
         }
 
         order.markRefunded();
@@ -270,7 +266,7 @@ public class OrderService {
                 .toList();
     }
 
-    private ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Objet introuvable");
+    private NotFoundException notFound() {
+        return new NotFoundException("Objet introuvable");
     }
 }

@@ -1,8 +1,8 @@
 package com.collector.notification.api;
 
 import com.collector.notification.api.dto.NotificationResponse;
+import com.collector.notification.error.InvalidTokenException;
 import com.collector.notification.service.NotificationService;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -51,7 +50,7 @@ public class NotificationController {
         try {
             return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton invalide");
+            throw new InvalidTokenException("Jeton invalide");
         }
     }
 }

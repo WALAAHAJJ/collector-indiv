@@ -6,13 +6,14 @@ import com.collector.collection.api.dto.SellerReviewsResponse;
 import com.collector.collection.domain.OrderStatus;
 import com.collector.collection.domain.PurchaseOrder;
 import com.collector.collection.domain.Review;
+import com.collector.collection.error.ConflictException;
+import com.collector.collection.error.ForbiddenException;
+import com.collector.collection.error.NotFoundException;
 import com.collector.collection.repository.OrderRepository;
 import com.collector.collection.repository.ReviewRepository;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,14 +38,14 @@ public class ReviewService {
         // Une commande n'est visible que de son acheteur et de son vendeur : pour les autres, elle n'existe pas.
         PurchaseOrder order = orderRepository.findById(orderId)
                 .filter(found -> found.getBuyerId().equals(userId) || found.getSellerId().equals(userId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Objet introuvable"));
+                .orElseThrow(() -> new NotFoundException("Objet introuvable"));
 
         if (!order.getBuyerId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seul l'acheteur peut noter le vendeur.");
+            throw new ForbiddenException("Seul l'acheteur peut noter le vendeur.");
         }
 
         if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Vous pourrez noter le vendeur une fois la commande reçue.");
+            throw new ConflictException("Vous pourrez noter le vendeur une fois la commande reçue.");
         }
 
         if (reviewRepository.existsByOrderId(orderId)) {
@@ -86,7 +87,7 @@ public class ReviewService {
         return new SellerReviewsResponse(sellerId, average, reviews.size(), recent);
     }
 
-    private ResponseStatusException alreadyReviewed() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Vous avez déjà noté cette commande.");
+    private ConflictException alreadyReviewed() {
+        return new ConflictException("Vous avez déjà noté cette commande.");
     }
 }
