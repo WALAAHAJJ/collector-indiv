@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/** Envoie l'événement d'étape seulement une fois la transaction validée (même raison que pour les ventes). */
+/** Enregistre l'événement d'étape dans la boîte d'envoi avec la transaction de la commande (même raison que pour les ventes). */
 @Component
 class OrderStatusEventRelay {
 
@@ -14,7 +14,7 @@ class OrderStatusEventRelay {
         this.publisher = publisher;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onStatusChange(OrderStatusEvent event) {
         publisher.publish(event);
     }

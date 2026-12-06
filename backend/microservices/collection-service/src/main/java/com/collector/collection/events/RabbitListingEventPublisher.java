@@ -8,7 +8,6 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -16,6 +15,9 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
+ * (Envoi direct, sans boîte d'envoi : n'est plus utilisé par l'application, qui passe par {@link OutboxEventPublisher}
+ * et {@link OutboxRelay}. Sert encore à construire les messages.)
+ *
  * Publie les changements de statut sur RabbitMQ.
  *
  * <p>La publication est « au mieux » : si RabbitMQ est arrêté, l'erreur est journalisée
@@ -25,7 +27,6 @@ import java.util.UUID;
  * <p>Le corps du message est le nom de l'annonce ; les autres informations voyagent dans
  * les en-têtes AMQP, faits pour les métadonnées.
  */
-@Component
 public class RabbitListingEventPublisher implements ListingEventPublisher {
 
     public static final String EXCHANGE = "collector.events";
