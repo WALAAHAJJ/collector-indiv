@@ -1,0 +1,28 @@
+# Livraison continue : Argo CD surveille le dépôt et aligne le cluster sur gitops/prod (manifestes + digests).
+# Prérequis : Argo CD installé (voir k8s/README.md). On l'applique une fois : kubectl apply -f k8s/cluster/argocd-application.yaml
+# Après cela, déployer = fusionner dans main une pull request qui change les digests (scripts/update-digests.sh).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: collector
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/WALAAHAJJ/collector-indiv.git
+    targetRevision: main
+    path: gitops/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: collector
+  syncPolicy:
+    automated:
+      # prune : ce qui n'est plus dans le dépôt disparaît du cluster ; selfHeal : une modification à la main est annulée.
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m

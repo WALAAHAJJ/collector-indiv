@@ -1,0 +1,40 @@
+# Point d'entrée public : HTTPS automatique (certificats Let's Encrypt), site et API sur la même adresse,
+# Keycloak sur un sous-domaine. Les bases, RabbitMQ et les services ne sont pas exposés.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	handle /api/notifications* {
+		reverse_proxy notification-service:8080
+	}
+
+	@collection path /api/collectibles* /api/categories* /api/orders* /api/reviews* /api/sellers* /api/admin*
+	handle @collection {
+		reverse_proxy collection-service:8080
+	}
+
+	# Tout le reste : le site (fichiers construits par Vite)
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+auth.{$DOMAIN} {
+	# La console d'administration de Keycloak n'est pas publique : voir docs/deploiement.md pour y accéder.
+	@console path /admin* /realms/master*
+	respond @console 403
+
+	reverse_proxy keycloak:8080
+}

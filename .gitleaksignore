@@ -5,3 +5,6 @@ e09098e8586fe8426ad10d348b348db62d1b91d7:compose.yaml:generic-api-key:54
 
 # .env.example : valeur d'exemple réservée au développement local (le fichier le précise), ancien service retiré.
 473ca23319468c878c117cbf00f3e5d55910fd3d:.env.example:generic-api-key:12
+
+# deploy/compose.yaml : même URL JDBC de la base de Keycloak que dans compose.yaml, aucun mot de passe.
+7562bcfcd6d12ae49f40c5dcb448bdb02fb9d7b0:deploy/compose.yaml:generic-api-key:121

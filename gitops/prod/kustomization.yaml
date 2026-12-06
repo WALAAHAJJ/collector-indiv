@@ -1,0 +1,14 @@
+# Version déployée par Argo CD : les manifestes de k8s/ + les digests exacts d'une livraison du CD + les tests de fumée.
+# Le bloc « images » est réécrit par scripts/update-digests.sh (voir k8s/README.md, « Livraison continue »).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: collector
+resources:
+  - ../../k8s
+  - smoke-test-job.yaml
+configMapGenerator:
+  - name: smoke-test-script
+    files:
+      - smoke-test.sh
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,40 @@
+# Le cluster n'accepte que des images signées par le workflow CD de ce dépôt (Cosign « keyless »).
+# Prérequis : Kyverno installé (voir k8s/README.md). Cette politique concerne tout le cluster : elle n'est pas
+# dans k8s/kustomization.yaml, on l'applique une fois : kubectl apply -f k8s/cluster/kyverno-verify-images.yaml
+#
+# Fonctionnement : le CD signe chaque image avec l'identité du workflow GitHub Actions (certificat éphémère de
+# Sigstore, consigné dans le journal public Rekor). À la création d'un pod, Kyverno vérifie la signature du digest ;
+# une image non signée, signée par un autre workflow ou modifiée après coup est refusée.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-collector-images
+  annotations:
+    policies.kyverno.io/title: Images signées par le CD uniquement
+    policies.kyverno.io/category: Supply Chain Security
+spec:
+  validationFailureAction: Enforce
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: signature-cosign-du-cd
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [collector]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/walaahajj/collector-indiv/*"
+          # Les images sont déployées par digest ; si une étiquette passait, Kyverno la remplace par son digest.
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: https://github.com/WALAAHAJJ/collector-indiv/.github/workflows/cd.yml@refs/heads/main
+                    rekor:
+                      url: https://rekor.sigstore.dev
