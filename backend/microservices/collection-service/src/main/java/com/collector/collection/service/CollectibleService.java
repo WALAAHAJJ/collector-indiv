@@ -47,8 +47,40 @@ public class CollectibleService {
         this.eventPublisher = eventPublisher;
     }
 
+    /**
+     * Crée une annonce. Une annonce refusée par la modération est enregistrée (le vendeur voit le motif dans
+     * « Mes annonces »). Si le vendeur recommence avec le même nom, on met à jour cette annonce refusée au lieu
+     * d'en créer une nouvelle : sinon chaque tentative laisserait un doublon.
+     */
+    @Transactional
     public CollectibleResponse create(UUID ownerId, CreateCollectibleRequest request) {
         Category category = categoryService.requireByName(request.category());
+
+        Collectible previousAttempt = repository
+                .findFirstByOwnerIdAndStatusAndNameIgnoreCaseOrderByCreatedAtDesc(
+                        ownerId, ListingStatus.REJECTED, request.name().trim())
+                .orElse(null);
+
+        if (previousAttempt != null) {
+            previousAttempt.updateDetails(
+                    request.name(),
+                    category.getName(),
+                    request.description(),
+                    request.price(),
+                    request.shippingCost(),
+                    request.condition()
+            );
+            moderate(previousAttempt);
+
+            Collectible retried = repository.save(previousAttempt);
+
+            // Toujours refusée : rien n'a changé pour le vendeur, pas de seconde notification de refus.
+            if (retried.getStatus() != ListingStatus.REJECTED) {
+                publishStatus(retried);
+            }
+
+            return toResponse(retried);
+        }
 
         Collectible collectible = new Collectible(
                 ownerId,
