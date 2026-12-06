@@ -1,0 +1,14 @@
+# Exceptions du scan Trivy (voir le job « Scan de sécurité » de ci.yml). Chaque exception est justifiée.
+misconfigurations:
+  - id: KSV-0014
+    paths:
+      - "k8s/keycloak.yaml"
+    statement: >-
+      Keycloak démarre en mode « start-dev » : il reconstruit son moteur au lancement et écrit dans /opt/keycloak.
+      Le système de fichiers ne peut pas être en lecture seule sans passer à une image optimisée (« kc.sh build »).
+  - id: KSV-0014
+    paths:
+      - "k8s/rabbitmq.yaml"
+    statement: >-
+      RabbitMQ écrit sa configuration et son état au démarrage (/etc/rabbitmq, /var/lib/rabbitmq, /var/log/rabbitmq).
+      Les autres protections (utilisateur non root, capacités retirées, pas d'élévation de privilèges) sont en place.

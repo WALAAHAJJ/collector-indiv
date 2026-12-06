@@ -24,6 +24,13 @@ spec:
       labels:
         app: collection-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - {name: tmp, emptyDir: {}}
       containers:
         - name: collection-service
           image: ghcr.io/walaahajj/collector-indiv/collection-service
@@ -77,8 +84,13 @@ spec:
             limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
 ---
 apiVersion: v1
 kind: Service
@@ -106,6 +118,13 @@ spec:
       labels:
         app: notification-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - {name: tmp, emptyDir: {}}
       containers:
         - name: notification-service
           image: ghcr.io/walaahajj/collector-indiv/notification-service
@@ -151,8 +170,13 @@ spec:
             limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
 ---
 apiVersion: v1
 kind: Service
@@ -180,6 +204,13 @@ spec:
       labels:
         app: payment-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - {name: tmp, emptyDir: {}}
       containers:
         - name: payment-service
           image: ghcr.io/walaahajj/collector-indiv/payment-service
@@ -218,5 +249,9 @@ spec:
             limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
