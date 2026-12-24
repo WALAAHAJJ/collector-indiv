@@ -188,7 +188,7 @@ jobs:
 
       - name: Analyse SonarCloud
         # Les PR de Dependabot lisent les secrets « Dependabot » du dépôt : SONAR_TOKEN doit y exister aussi.
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
